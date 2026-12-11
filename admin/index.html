@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="模型价格监控后台 - 公开规则配置，无需登录">
+<title>模型价格监控 · 后台管理</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root{
+    --bg:#f5f5f7; --surface:#ffffff; --surface-2:#fbfbfd; --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#8e8e93;
+    --line:#e8e8ed; --blue:#0071e3; --blue-soft:rgba(0,113,227,.10); --green:#34c759; --red:#ff3b30; --orange:#ff9f0a;
+    --shadow:0 1px 2px rgba(0,0,0,.04),0 12px 36px rgba(0,0,0,.06); --r-lg:22px; --r-sm:10px; --ease:cubic-bezier(.22,1,.36,1);
+  }
+  html[data-theme="dark"]{
+    --bg:#000000; --surface:#1c1c1e; --surface-2:#2c2c2e; --ink:#f5f5f7; --ink-2:#a1a1a6; --ink-3:#8e8e93;
+    --line:#3a3a3c; --blue:#0a84ff; --blue-soft:rgba(10,132,255,.16); --shadow:0 1px 2px rgba(0,0,0,.5),0 16px 40px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .4s var(--ease),color .4s var(--ease)}
+  button{font-family:inherit;cursor:pointer;transition:transform .25s var(--ease),background .25s var(--ease),color .25s var(--ease),opacity .25s var(--ease)}
+  button:active{transform:scale(.97)}
+  button:focus-visible{outline:3px solid rgba(0,113,227,.45);outline-offset:2px}
+  .btn{border:0;border-radius:980px;padding:9px 16px;font-size:13px;font-weight:600}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+  .btn-ghost:hover{background:var(--bg)}
+  nav{position:sticky;top:0;z-index:50;display:flex;justify-content:center;padding:14px 20px 0}
+  .nav-inner{width:min(1180px,100%);height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 0 18px;background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border:1px solid rgba(255,255,255,.6);border-radius:14px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  html[data-theme="dark"] .nav-inner{background:rgba(28,28,30,.72);border-color:rgba(255,255,255,.08)}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .brand-mark{width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#0a84ff,#5e5ce6);display:grid;place-items:center;color:#fff;font-size:14px}
+  .nav-right{display:flex;align-items:center;gap:8px}
+  .pub-badge{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#248a3d;background:rgba(52,199,89,.14);border-radius:980px;padding:6px 12px;white-space:nowrap}
+  .pub-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  html[data-theme="dark"] .pub-badge{color:#30d158;background:rgba(48,209,88,.16)}
+  main{max-width:1180px;margin:0 auto;padding:34px 20px 80px}
+  .hero{max-width:780px;margin:0 auto 24px;text-align:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--blue);background:var(--blue-soft);padding:6px 12px;border-radius:980px;font-weight:600;margin-bottom:16px}
+  h1{font-size:38px;line-height:1.14;letter-spacing:-.035em;margin:0 0 14px;font-weight:650}
+  .sub{font-size:16px;line-height:1.55;color:var(--ink-2);margin:0 auto;max-width:660px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+  .panel{padding:22px 24px;margin-bottom:18px}
+  .panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+  .panel-title{font-size:19px;font-weight:620;letter-spacing:-.02em;margin:0}
+  .panel-sub{font-size:12px;color:var(--ink-3);margin-top:4px}
+  .rule-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .setting:last-child{border-bottom:0}
+  .setting .k{font-size:13px;font-weight:600}
+  .setting .v{font-size:12px;color:var(--ink-2);margin-top:3px}
+  .toggle{width:44px;height:26px;border-radius:980px;background:var(--line);border:0;position:relative;flex:none}
+  .toggle::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+  .toggle.on{background:var(--green)}
+  .toggle.on::after{transform:translateX(18px)}
+  input[type="time"],input[type="number"]{font-family:inherit;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+  .badge{font-size:11px;color:var(--ink-3);border:1px solid var(--line);border-radius:980px;padding:4px 9px;background:var(--surface-2);white-space:nowrap}
+  .tag{font-size:10px;padding:2px 7px;border-radius:980px;font-weight:600;white-space:nowrap}
+  .tag.ok{background:rgba(52,199,89,.14);color:#248a3d}
+  .tag.info{background:var(--blue-soft);color:var(--blue)}
+  .tag.warn{background:rgba(255,159,10,.16);color:#b26a00}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px}
+  .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .notice{margin-top:12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--blue-soft);color:var(--ink-2);font-size:11px;line-height:1.6}
+  .notice b{color:var(--ink);font-weight:600}
+  .log{font-size:12px;color:var(--ink-2)}
+  .log-row{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .log-row:last-child{border-bottom:0}
+  .log-time{color:var(--ink-3);min-width:118px;font-variant-numeric:tabular-nums}
+  footer{text-align:center;font-size:11px;color:var(--ink-3);line-height:1.7;padding:10px 20px}
+  @media(max-width:900px){.rule-grid{grid-template-columns:1fr}h1{font-size:30px}}
+  @media(max-width:560px){main{padding:24px 14px 60px}.panel{padding:18px 14px}.nav-inner{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}}
+  @media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><span class="brand-mark">◎</span><span>模型价格监控 · 后台</span></div>
+    <div class="nav-right">
+      <span class="pub-badge"><span class="dot"></span>公开配置 · 无需登录</span>
+      <button class="btn btn-ghost" id="themeBtn" aria-label="切换深浅色">外观</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">后台配置 · 公开可见</div>
+    <h1>规则配置</h1>
+    <p class="sub">数据源、同步、推送与新闻的开关都在这里集中管理。所有配置公开可查，前端展示页不含任何配置项。</p>
+  </section>
+
+  <div class="rule-grid">
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">数据源</h2><div class="panel-sub">三源均可行，分工互补</div></div><span class="badge">3 源</span></div>
+      <div class="setting"><div><div class="k">OpenRouter · 主价源</div><div class="v">标准 models 接口，文本取 prompt/completion，生成类取 image_output / audio_output</div></div><button class="toggle on" data-cfg="or" aria-label="OpenRouter 开关"></button></div>
+      <div class="setting"><div><div class="k">生成类计价口径</div><div class="v">图像/语音按 pricing 字段 ×1e6 展示为美元/百万 token 输出价；国内生成类暂无可公开抓价的数据源</div></div><span class="badge">真实口径</span></div>
+      <div class="setting"><div><div class="k">原厂官网 · 校验源</div><div class="v">逐家解析，权威但口径不一</div></div><button class="toggle on" data-cfg="site" aria-label="官网开关"></button></div>
+      <div class="setting"><div><div class="k">硅基流动 · 国内补充</div><div class="v">人民币计价，覆盖国内模型</div></div><button class="toggle on" data-cfg="sf" aria-label="硅基流动开关"></button></div>
+      <div class="setting"><div><div class="k">口径冲突处理</div><div class="v">冲突时标记并保留三源原值，不自动平均</div></div><span class="badge">标记优先</span></div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">同步规则</h2><div class="panel-sub">凌晨执行，失败可重试</div></div><span class="tag ok">已启用</span></div>
+      <div class="setting"><div><div class="k">每日同步时间</div><div class="v">按配置的北京时间执行</div></div><input type="time" id="syncTime" value="03:00" aria-label="同步时间"></div>
+      <div class="setting"><div><div class="k">失败重试</div><div class="v">失败后间隔 30 分钟重试，最多 2 次</div></div><button class="toggle on" data-cfg="retry" aria-label="失败重试开关"></button></div>
+      <div class="setting"><div><div class="k">数据源告警</div><div class="v">任一源连续 2 天失败则通知运营</div></div><button class="toggle on" data-cfg="alert" aria-label="告警开关"></button></div>
+      <div class="setting"><div><div class="k">监控范围</div><div class="v">12 个代表性模型 · 文本 8（国内 4 / 国际 4）+ 生成类 4（国际）</div></div><span class="badge">固定清单</span></div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">推送规则</h2><div class="panel-sub">认证服务号 · 每周群发周报，每月 4 条内</div></div><span class="tag ok" id="pubTag">自动发布中</span></div>
+      <div class="setting"><div><div class="k">自动发布</div><div class="v">同步后生成内容，按策略择机推送</div></div><button class="toggle on" data-cfg="auto" id="autoToggle" aria-label="自动发布开关"></button></div>
+      <div class="setting"><div><div class="k">推送方式</div><div class="v">群发周报 · 每月 4 条，一周一条</div></div><span class="tag ok">符合规则</span></div>
+      <div class="setting"><div><div class="k">本月额度</div><div class="v">已用 2 条 · 剩余 2 条</div></div><span class="badge">2 / 4</span></div>
+      <div class="setting"><div><div class="k">推送对象</div><div class="v">按标签分组：客户 / 内部销售</div></div><button class="btn btn-ghost" id="groupBtn">管理分组</button></div>
+      <div class="setting"><div><div class="k">推送策略</div><div class="v">每周周报自动生成，也可手动补发</div></div></div>
+      <div class="seg" id="pushSeg" style="margin-top:6px;width:fit-content"><button class="on" data-push="weekly">每周周报</button><button data-push="manual">手动发布</button></div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn btn-primary" id="previewBtn" style="flex:1">打开前端预览周报</button>
+        <button class="btn btn-ghost" id="publishBtn">立即发布</button>
+      </div>
+      <div class="notice"><b>已定方案：</b>只用群发周报，每月 4 条、一周一条，落在规则额度内。不做每日推送：订阅通知的一次性订阅需逐次授权、长期订阅类目不符，认证服务号均不适合做定期日报。</div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">新闻聚合规则</h2><div class="panel-sub">主链路官方公告 + 标准 RSS</div></div><button class="toggle on" data-cfg="news" id="newsToggle" aria-label="新闻推送开关"></button></div>
+      <div class="setting"><div><div class="k">信源</div><div class="v">官方博客/公告 + 标准 RSS，公众号内容作补充</div></div><span class="badge">混合</span></div>
+      <div class="setting"><div><div class="k">每日条数</div><div class="v">取前 5 条</div></div><input type="number" id="newsCount" value="5" min="1" max="20" aria-label="每日新闻条数"></div>
+      <div class="setting"><div><div class="k">排序</div><div class="v">时间优先，重要性加权</div></div><span class="badge">时间优先</span></div>
+      <div class="setting"><div><div class="k">去重</div><div class="v">同事件多源报道合并为一条</div></div><button class="toggle on" data-cfg="dedup" aria-label="去重开关"></button></div>
+      <div class="setting"><div><div class="k">相关性过滤</div><div class="v">只推与监控模型直接相关的动态</div></div><button class="toggle on" data-cfg="relevance" aria-label="相关性过滤开关"></button></div>
+      <div class="notice"><b>已核实：</b>公众号没有官方 RSS，第三方转源需扫码授权、易失效、有风控风险，不适合做主链路。抓自家认证号优先用官方接口。</div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">登录与鉴权</h2><div class="panel-sub">全部公开，不设认证</div></div><span class="tag info">无需登录</span></div>
+      <div class="setting"><div><div class="k">访问方式</div><div class="v">前台与后台均公开可达，无需扫码或账号密码</div></div><span class="badge">公开访问</span></div>
+      <div class="setting"><div><div class="k">配置可见性</div><div class="v">抓取规则、同步规则、工作流均可在仓库中查看</div></div><span class="tag info">全部公开</span></div>
+      <div class="setting"><div><div class="k">敏感信息</div><div class="v">仓库内不得存放密钥、密码、账户信息等任何敏感数据</div></div><span class="badge">零凭证</span></div>
+      <div class="setting"><div><div class="k">自动更新</div><div class="v">工作流使用 GitHub 内置 GITHUB_TOKEN（permissions: contents: write）</div></div><span class="badge">内置令牌</span></div>
+      <div class="notice"><b>公开说明：</b>本项目配置全部公开，不设认证；没有白名单、没有会话、也没有管理员身份概念。仓库内不存密钥、密码与账户信息；自动更新仅需可选的 secrets.USD_CNY 汇率（非敏感），常规定时抓价不需要个人访问令牌。</div>
+    </section>
+  </div>
+
+  <section class="card panel">
+    <div class="panel-head"><div><h2 class="panel-title">配置变更记录</h2><div class="panel-sub">规则调整会记录在这里</div></div></div>
+    <div class="log" id="cfgLogBox">
+      <div class="log-row"><span class="log-time">12-11 11:00</span><span class="tag info">配置</span><span>后台改为公开配置、无需登录；移除登录演示与身份占位配置。</span></div>
+      <div class="log-row"><span class="log-time">12-11 10:16</span><span class="tag info">配置</span><span>前台与后台合并为同一个仓库，后台位于 /admin/ 子目录。</span></div>
+      <div class="log-row"><span class="log-time">12-11 06:45</span><span class="tag ok">配置</span><span>推送策略定为每周群发周报，每月 4 条额度内。</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>后台管理页 · 公开配置，无需登录。所有开关仅在此页维护，前端展示页不含任何配置项。</footer>
+
+<script>
+(function(){
+  "use strict";
+  const $ = s => document.querySelector(s);
+  function addLog(tag,text){
+    const t=new Date(),time=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+    const el=document.createElement('div');el.className='log-row';
+    el.innerHTML='<span class="log-time">'+time+'</span><span class="tag '+(tag==='发布'?'info':'ok')+'">'+tag+'</span><span>'+text+'</span>';
+    $('#cfgLogBox').prepend(el);
+  }
+  $('#themeBtn').addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme');document.documentElement.setAttribute('data-theme',c==='dark'?'light':'dark')});
+  document.querySelectorAll('[data-cfg]').forEach(t=>t.addEventListener('click',function(){this.classList.toggle('on');addLog('配置','配置项已'+(this.classList.contains('on')?'开启':'关闭')+'。')}));
+  $('#pushSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#pushSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));addLog('配置','推送策略设为「'+b.textContent+'」。')});
+  $('#syncTime').addEventListener('change',function(){addLog('配置','同步时间设为 '+this.value+'。')});
+  $('#newsCount').addEventListener('change',function(){addLog('配置','每日新闻条数设为 '+this.value+' 条。')});
+  $('#groupBtn').addEventListener('click',()=>addLog('配置','分组管理：客户 / 内部销售（演示）。'));
+  $('#autoToggle').addEventListener('click',function(){const on=this.classList.contains('on');$('#pubTag').textContent=on?'自动发布中':'已暂停';$('#pubTag').className='tag'+(on?' ok':'');addLog('配置',on?'已恢复自动发布。':'已暂停自动发布。')});
+  $('#newsToggle').addEventListener('click',function(){addLog('配置','新闻聚合'+(this.classList.contains('on')?'已并入':'已移出')+'每周周报。')});
+  $('#publishBtn').addEventListener('click',function(){const b=this;b.disabled=true;b.textContent='发布中…';setTimeout(()=>{b.disabled=false;b.textContent='立即发布';addLog('发布','周报已群发，触达 1,284 人（本月第 3 / 4 条，演示）。')},1000)});
+  $('#previewBtn').addEventListener('click',()=>{window.open('../index.html','_blank');addLog('配置','已打开前端周报预览。')});
+})();
+</script>
+</body>
+</html>
