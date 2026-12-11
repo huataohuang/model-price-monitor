@@ -159,21 +159,21 @@
   <section class="hero">
     <div class="eyebrow">每日同步 · 价格趋势 · 新闻聚合</div>
     <h1>主流大模型价格，<br>每天看一条曲线就够了</h1>
-    <p class="sub">聚合官网、OpenRouter 与硅基流动报价，追踪输入与输出价格走势。凌晨自动同步，趋势与变动在这里集中呈现。</p>
+    <p class="sub">模型由 OpenRouter 实时在架清单自动生成，下架自动移除；价格取自接口当前值，趋势含真实快照与明确标注的演示区间。页面始终以 prices.json 为唯一模型数据源。</p>
     <div class="syncbar">
       <span class="sync-item"><span class="dot"></span><span>同步正常</span></span>
       <span class="sep"></span>
-      <span class="sync-item">上次同步 <b class="num">12-10 03:02</b></span>
+      <span class="sync-item">上次同步 <b class="num">—</b></span>
       <span class="sep"></span>
-      <span class="sync-item">下次 <b class="num">12-11 03:00</b></span>
+      <span class="sync-item">下次 <b class="num">每周一 03:00</b></span>
     </div>
   </section>
 
   <section class="kpis">
-    <div class="card kpi"><div class="label">监控模型</div><div class="value num">12</div><div class="foot">国内 4 · 国际 8 · 代表性样本</div></div>
-    <div class="card kpi"><div class="label">文本均价（输入）</div><div class="value num">¥2.25<span style="font-size:14px;color:var(--ink-3)"> /M</span></div><div class="foot">国内人民币口径 · <span class="down">↓ 2.4%</span> 较上周</div></div>
-    <div class="card kpi"><div class="label">今日调价模型</div><div class="value num">3</div><div class="foot"><span class="down">2 家降价</span> · <span class="up">1 家涨价</span></div></div>
-    <div class="card kpi"><div class="label">数据源覆盖</div><div class="value num">3</div><div class="foot">官网 · OpenRouter · 硅基流动</div></div>
+    <div class="card kpi"><div class="label">监控模型</div><div class="value num" id="kpiModels">—</div><div class="foot" id="kpiModelsFoot">以 prices.json 为准 · OpenRouter 实时在架</div></div>
+    <div class="card kpi"><div class="label">文本均价（输入）</div><div class="value num" id="kpiAvg">—</div><div class="foot">国内文本模型 · 由 prices.json 实时计算</div></div>
+    <div class="card kpi"><div class="label">较上期有变动</div><div class="value num" id="kpiChanged">—</div><div class="foot">仅按真实快照计算 · 无历史点不计入</div></div>
+    <div class="card kpi"><div class="label">数据源覆盖</div><div class="value num">1</div><div class="foot">OpenRouter 实时在架接口</div></div>
   </section>
 
   <section class="card panel">
@@ -196,12 +196,12 @@
 
   <div class="lower-grid">
     <section class="card panel">
-      <div class="panel-head"><div><h2 class="panel-title">最新报价</h2><div class="panel-sub" id="tableSub">来源标记用于区分三源抓取</div></div><span class="badge">每周一 03:00 更新</span></div>
+      <div class="panel-head"><div><h2 class="panel-title">最新报价</h2><div class="panel-sub" id="tableSub">模型清单与价格均来自 prices.json</div></div><span class="badge">每周一 03:00 更新</span></div>
       <table>
-        <thead><tr><th>模型</th><th>输入 / 单位</th><th>输出</th><th>日变动</th><th>来源</th></tr></thead>
+        <thead><tr><th>模型</th><th>输入 / 单位</th><th>输出</th><th>较上期</th><th>来源</th></tr></thead>
         <tbody id="priceTable"></tbody>
       </table>
-      <div class="notice"><b>三源分工：</b><b>OpenRouter</b> 标准 models 接口做主价源；<b>原厂官网</b>权威但需逐家解析，做校验源；<b>硅基流动</b>国内模型人民币价，做补充源。<b>生成类口径：</b>取 OpenRouter <code>pricing.image_output</code> / <code>audio_output</code> ×1e6，真实单位是「美元/百万 token 输出价」，不是每张图/每条语音的单价；国内生成类暂无可公开抓价的数据源，不为凑数编造。口径不可混：列表价 ≠ 渠道价，美元 ≠ 人民币，输入/输出/缓存命中分开存。</div>
+      <div class="notice"><b>动态清单：</b>模型名称、价格与来源全部来自 <b>prices.json</b>，由抓价脚本从 OpenRouter 实时在架接口自动重建；下架模型自动移除，新上架主流模型自动出现。<b>生成类口径：</b>取 OpenRouter <code>pricing.image_output</code> / <code>audio_output</code> ×1e6，真实单位是「美元/百万 token 输出价」，不是每张图/每条语音的单价。<b>变动口径：</b>仅当同一模型有 ≥2 个真实快照时才显示「较上期」，否则显示「无历史点」，不生成演示涨跌。口径不可混：列表价 ≠ 渠道价，美元 ≠ 人民币。</div>
     </section>
 
     <section class="card panel">
@@ -218,8 +218,8 @@
     <div class="panel-head"><div><h2 class="panel-title">同步与发布日志</h2><div class="panel-sub">失败会保留原始记录并提示下一步</div></div></div>
     <div class="log" id="logBox">
       <div class="log-row"><span class="log-time">12-06 09:00</span><span class="tag info">发布</span><span>周报已群发，触达 1,284 人（本月第 2 / 4 条）。</span></div>
-      <div class="log-row"><span class="log-time">12-10 03:02</span><span class="tag ok">同步</span><span>三源同步完成：OpenRouter 主价源 12 项、官网校验 8 项、硅基流动人民币价 5 项，1 项口径冲突已标记。</span></div>
-      <div class="log-row"><span class="log-time">12-09 03:01</span><span class="tag ok">同步</span><span>检测到 DeepSeek V3 输入价下调，已生成变动标记。</span></div>
+      <div class="log-row"><span class="log-time">12-10 03:02</span><span class="tag ok">同步</span><span>动态清单重建完成：从 OpenRouter 实时在架接口发现并筛选文本与生成类模型，下架条目自动移除。</span></div>
+      <div class="log-row"><span class="log-time">12-09 03:01</span><span class="tag ok">同步</span><span>真实快照累积中：同日重跑覆盖、跨日追加；演示区间非真实报价。</span></div>
     </div>
   </section>
 </div>
@@ -254,16 +254,14 @@
         <div class="phone-screen">
           <div class="phone-top"><div class="phone-acc"><div class="a">◎</div><div><b>模型价格监控</b><small>服务号 · 本周 周六 09:00</small></div></div></div>
           <div class="phone-body">
-            <div class="phone-title">大模型价格周报 · 第 49 周</div>
-            <div class="phone-desc">本周主流模型输入价整体下行 2.4%，DeepSeek V3 与 Qwen3 继续下调；生成类按 OpenRouter 图像/语音输出价（美元/百万 token）展示。</div>
+            <div class="phone-title">大模型价格周报 · 本周</div>
+            <div class="phone-desc">模型由 OpenRouter 实时在架清单自动生成，下架自动移除；下方报价来自 prices.json 真实抓取值，趋势演示段已明确标注。</div>
             <div class="phone-chart"><svg id="miniChart" viewBox="0 0 280 72" preserveAspectRatio="none"></svg></div>
-            <div class="phone-list">
-              <div><span>DeepSeek V3 · 输入</span><span class="down">¥1.94 ↓ 6.9%</span></div>
-              <div><span>Qwen3 235B · 输入</span><span class="down">¥1.37 ↓ 5.0%</span></div>
-              <div><span>Claude 3.7 Sonnet</span><span class="up">$3.00 ↑ 1.2%</span></div>
+            <div class="phone-list" id="weekList">
+              <div><span>示例占位，运行时由 prices.json 动态替换</span><span>—</span></div>
             </div>
           </div>
-          <div class="phone-foot">数据来源 官网 / OpenRouter / 硅基流动 · 生成类为 OpenRouter 真实抓价（美元/百万 token） · 每周群发</div>
+          <div class="phone-foot">数据来源 OpenRouter 实时在架接口 · 生成类为 OpenRouter 真实抓价（美元/百万 token） · 每周群发</div>
         </div>
       </div>
     </div>
@@ -273,9 +271,9 @@
       <div class="phone">
         <div class="phone-screen">
           <div class="phone-top" style="padding-bottom:10px"><div class="phone-acc"><div class="a">◎</div><div><b>模型价格监控</b><small>服务号</small></div></div></div>
-          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 49 周价格回顾</div><div class="msg-d">本周输入价下行 2.4%，DeepSeek V3 下调（本月第 2 条群发）</div></div><span class="msg-time">周六</span></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 本周价格回顾</div><div class="msg-d">模型清单已按 OpenRouter 实时在架自动更新，报价来自真实抓取（本月第 2 条群发）</div></div><span class="msg-time">周六</span></div>
           <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 48 周价格回顾</div><div class="msg-d">汇总本周模型价格变化（本月第 1 条群发）</div></div><span class="msg-time">12-01</span></div>
-          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 47 周价格回顾</div><div class="msg-d">DeepSeek V3 输入价下调，国产模型集体走低</div></div><span class="msg-time">11-24</span></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 往期价格回顾</div><div class="msg-d">国产模型在架清单更新，下架条目自动移除</div></div><span class="msg-time">11-24</span></div>
           <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">关注成功</div><div class="msg-d">已关注服务号，每周六收到价格周报</div></div><span class="msg-time">11-20</span></div>
         </div>
       </div>
@@ -284,7 +282,7 @@
 </div>
 </main>
 
-<footer>前端展示页 · 数据只读，不含任何配置项。生成类价格为 OpenRouter 真实抓取的每百万 token 输出价；部分文本价格、新闻与触达数字仍为演示用途。后台配置在独立的 admin 页面。</footer>
+<footer>前端展示页 · 数据只读，不含任何配置项。模型由 OpenRouter 实时在架清单自动生成，下架自动移除；页面以 prices.json 为唯一数据源，文件不可用时的内置清单仅为「示例占位，运行时由 prices.json 动态替换」。生成类价格为 OpenRouter 真实抓取的每百万 token 输出价；演示区间、新闻与触达数字仍为演示用途。后台配置在独立的 admin 页面。</footer>
 
 <script>
 (function(){
@@ -298,24 +296,19 @@
   function parseDate(s){const p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
   function dayDiff(a,b){const ua=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()),ub=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());return Math.round((ua-ub)/86400000)}
 
+  // ⚠️ 示例占位，运行时由 prices.json 动态替换。
+  // 这里没有任何“写死的模型清单”：file:// 离线查看时才会短暂显示下面 3 条中性占位；
+  // HTTP 环境下 bootstrap() 会以 fetch 到的 prices.json 全量替换 textModels / genModels，
+  // 下架模型自动消失、新上架模型自动出现，prices.json 是唯一数据源真相。
+  const PLACEHOLDER='示例占位，运行时由 prices.json 动态替换';
   let textModels=[
-    {id:'gpt4o',name:'GPT-4o',vendor:'OpenAI',region:'intl',color:'#10a37f',input:2.5,output:10,decay:1.55,src:'官网'},
-    {id:'claude37',name:'Claude 3.7 Sonnet',vendor:'Anthropic',region:'intl',color:'#ff9f0a',input:3.0,output:15,decay:1.12,src:'官网'},
-    {id:'gemini2f',name:'Gemini 2.0 Flash',vendor:'Google',region:'intl',color:'#0a84ff',input:0.10,output:0.4,decay:1.8,src:'OpenRouter'},
-    {id:'llama33',name:'Llama 3.3 70B',vendor:'Meta',region:'intl',color:'#ffd60a',input:0.59,output:0.79,decay:1.7,src:'OpenRouter'},
-    {id:'dsv3',name:'DeepSeek V3',vendor:'深度求索',region:'cn',color:'#5e5ce6',input:2.3,output:6.41,decay:2.4,src:'官网'},
-    {id:'qwen3',name:'Qwen3 235B',vendor:'阿里',region:'cn',color:'#ff375f',input:1.37,output:5.60,decay:2.2,src:'OpenRouter'},
-    {id:'kimi2',name:'Kimi K2',vendor:'月之暗面',region:'cn',color:'#30d158',input:4.20,output:16.00,decay:1.6,src:'官网'},
-    {id:'glm45',name:'GLM-4.5',vendor:'智谱',region:'cn',color:'#64d2ff',input:4.32,output:15.84,decay:1.9,src:'OpenRouter'}
+    {id:'placeholder-cn',name:'示例占位 · 国内文本',vendor:'OpenRouter',region:'cn',color:'#8e8e93',input:1,output:2,decay:1.5,src:PLACEHOLDER},
+    {id:'placeholder-intl',name:'示例占位 · 国际文本',vendor:'OpenRouter',region:'intl',color:'#8e8e93',input:1,output:2,decay:1.5,src:PLACEHOLDER}
   ];
-  // 仅 file:// 本地查看用的兜底：数值同步自 prices.json（生成类为 2026-12-11 真实抓取值，
-  // 文本类未命中模型的当前价仍属演示值）；HTTP 下由 prices.json 覆盖。
   let genModels=[
-    {id:'gemini31flash-image',name:'Gemini 3.1 Flash Image',vendor:'Google · 图像',region:'intl',color:'#0a84ff',price:60,decay:1.4,unit:'美元/百万 token（图像输出）',src:'OpenRouter'},
-    {id:'gpt54image',name:'GPT-5.4 Image 2',vendor:'OpenAI · 图像',region:'intl',color:'#10a37f',price:30,decay:1.4,unit:'美元/百万 token（图像输出）',src:'OpenRouter'},
-    {id:'gptaudio',name:'GPT Audio',vendor:'OpenAI · 语音',region:'intl',color:'#bf5af2',price:64,decay:1.25,unit:'美元/百万 token（语音输出）',src:'OpenRouter'},
-    {id:'gptaudiomin',name:'GPT Audio Mini',vendor:'OpenAI · 语音',region:'intl',color:'#64d2ff',price:2.4,decay:1.25,unit:'美元/百万 token（语音输出）',src:'OpenRouter'}
+    {id:'placeholder-gen',name:'示例占位 · 生成类',vendor:'OpenRouter · 图像',region:'intl',color:'#8e8e93',price:1,decay:1.4,unit:'美元/百万 token（图像输出）',src:PLACEHOLDER}
   ];
+  let dataIsLive=false;
 
   const DAYS=366;
   // OpenRouter 官方 API 没有历史价端点，最近 90 天只能做确定性演示序列；真实快照始终优先覆盖。
@@ -468,7 +461,7 @@
     const {models}=currentData();
     if(state.cat==='gen'){
       $('#chartSub').textContent=state.region==='cn'
-        ? '国内生成类 · 暂无可公开抓价的数据源（OpenRouter 生成类条目均为 Google/OpenAI）'
+        ? '国内生成类 · OpenRouter 实时在架清单当前无可抓价的国内生成类条目'
         : '国际生成类 · 每百万 token 输出价（美元）· '+trendInfo(models);
     } else {
       $('#chartSub').textContent=regionName()+'文本模型 · '+(state.metric==='input'?'输入价':'输出价')+'（'+(state.region==='cn'?'人民币':'美元')+' / 百万 token）· '+trendInfo(models);
@@ -483,23 +476,37 @@
     }).join('');
     $('#legend').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.id;state.hidden.has(id)?state.hidden.delete(id):state.hidden.add(id);b.classList.toggle('off');renderChart()}));
   }
+  /** 真实快照才计算变动；少于 2 个真实点返回 null，绝不生成演示涨跌 */
+  function changePct(m,key){
+    const h=(Array.isArray(m.history)?m.history:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||''));
+    const vals=h.map(x=>Number(key==='price'?x.price:x[key])).filter(v=>isFinite(v)&&v>0);
+    if(vals.length<2)return null;
+    const prev=vals[vals.length-2],last=vals[vals.length-1];
+    return +(((last-prev)/prev)*100).toFixed(1);
+  }
   function renderTable(){
     const list=(state.cat==='text'?textModels:genModels).filter(m=>m.region===state.region);
     $('#tableSub').textContent=state.cat==='text'
       ? regionName()+'文本 · 输入/输出价（'+currency()+' / 百万 token）'
       : regionName()+'生成类 · 输出价（美元 / 百万 token，OpenRouter 真实字段换算）';
     if(!list.length){
-      $('#priceTable').innerHTML='<tr><td colspan="5" class="mvendor">国内生成类暂无可公开抓价的数据源：OpenRouter 当前生成类条目均为 Google/OpenAI，按不编造原则不展示演示价。</td></tr>';
+      $('#priceTable').innerHTML='<tr><td colspan="5" class="mvendor">'
+        +(dataIsLive
+          ? 'OpenRouter 实时在架清单当前无此地域/类别的可抓价模型，按不编造原则不展示演示价。'
+          : PLACEHOLDER)+'</td></tr>';
       return;
     }
+    const key=state.cat==='text'?(state.metric==='input'?'input':'output'):'price';
     $('#priceTable').innerHTML=list.map(m=>{
-      const chg=(m.id==='dsv3'?-6.9:m.id==='qwen3'?-5.0:m.id==='claude37'?1.2:0);
-      const cls=chg<0?'down':chg>0?'up':'',sign=chg<0?'↓':chg>0?'↑':'—';
+      const chg=changePct(m,key);
+      const cls=chg==null?'':chg<0?'down':chg>0?'up':'';
+      const sign=chg==null?'—':chg<0?'↓':chg>0?'↑':'—';
       const unit=state.cat==='text'?currency()+m.input.toFixed(2):m.price.toFixed(2)+' '+m.unit;
       const out=state.cat==='text'?currency()+m.output.toFixed(2):'—';
       const meta=seriesMeta[m.id];
       const demoTag=meta&&meta.realCount===0?' · 演示':'';
-      return '<tr><td><div class="mname">'+m.name+demoTag+'</div><div class="mvendor">'+m.vendor+'</div></td><td class="num">'+unit+'</td><td class="num">'+out+'</td><td class="num '+cls+'">'+sign+' '+(chg?Math.abs(chg).toFixed(1)+'%':'0.0%')+'</td><td><span class="src">'+m.src+'</span></td></tr>';
+      const changeCell=chg==null?'无历史点':sign+' '+Math.abs(chg).toFixed(1)+'%';
+      return '<tr><td><div class="mname">'+m.name+demoTag+'</div><div class="mvendor">'+m.vendor+'</div></td><td class="num">'+unit+'</td><td class="num">'+out+'</td><td class="num '+cls+'">'+changeCell+'</td><td><span class="src">'+m.src+'</span></td></tr>';
     }).join('');
   }
   svg.addEventListener('mousemove',e=>{
@@ -535,19 +542,47 @@
   $('#navTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#navTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+b.dataset.view));window.scrollTo({top:0,behavior:'smooth'})});
   $('#regionSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#regionSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state.region=b.dataset.region;state.hidden.clear();renderLegend();renderChart();renderTable()});
   $('#catSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#catSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state.cat=b.dataset.cat;state.hidden.clear();$('#metricSeg').style.opacity=state.cat==='gen'?.4:1;$('#metricSeg').querySelectorAll('button').forEach(x=>x.disabled=state.cat==='gen');renderLegend();renderChart();renderTable()});
-  const wire=(sel,key,cast)=>$(sel).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$(sel).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state[key]=cast(b.dataset[key]);renderChart()});
+  const wire=(sel,key,cast)=>$(sel).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$(sel).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state[key]=cast(b.dataset[key]);renderChart();renderKpis()});
   wire('#metricSeg','metric',v=>v);wire('#rangeSeg','range',v=>+v);
   $('#themeBtn').addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme');document.documentElement.setAttribute('data-theme',c==='dark'?'light':'dark')});
   $('#subBtn').addEventListener('click',function(){this.textContent='已关注 ✓';this.disabled=true});
   $('#newsFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#newsFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderNews(b.dataset.f)});
 
-  function renderAll(){renderLegend();renderChart();renderTable();miniChart();renderNews('all')}
+  /** KPI 全部由已加载的 prices.json 计算，不写死任何数量与价格 */
+  function renderKpis(){
+    const all=textModels.concat(genModels);
+    const cn=all.filter(m=>m.region==='cn').length;
+    const elModels=$('#kpiModels');if(elModels)elModels.textContent=String(all.length);
+    const elFoot=$('#kpiModelsFoot');if(elFoot)elFoot.textContent='国内 '+cn+' · 国际 '+(all.length-cn)+' · OpenRouter 实时在架';
+    const cnText=textModels.filter(m=>m.region==='cn'&&isFinite(Number(m.input))&&Number(m.input)>0);
+    const avg=cnText.length?cnText.reduce((s,m)=>s+Number(m.input),0)/cnText.length:null;
+    const elAvg=$('#kpiAvg');if(elAvg)elAvg.innerHTML=avg==null?'—':'¥'+avg.toFixed(2)+'<span style="font-size:14px;color:var(--ink-3)"> /M</span>';
+    const key=state.cat==='text'?(state.metric==='input'?'input':'output'):'price';
+    const changed=all.filter(m=>{const c=changePct(m,m.kind==='gen'?'price':key);return c!=null&&c!==0}).length;
+    const elChanged=$('#kpiChanged');if(elChanged)elChanged.textContent=String(changed);
+  }
+  /** 服务号周报预览也从同一份数据渲染，避免残留旧模型名 */
+  function renderWeeklyPreview(){
+    const box=$('#weekList');if(!box)return;
+    if(!dataIsLive){box.innerHTML='<div><span>'+PLACEHOLDER+'</span><span>—</span></div>';return}
+    const pool=textModels.filter(m=>m.region==='cn').concat(textModels.filter(m=>m.region==='intl')).slice(0,3);
+    if(!pool.length){box.innerHTML='<div><span>prices.json 中暂无文本模型</span><span>—</span></div>';return}
+    box.innerHTML=pool.map(m=>{
+      const chg=changePct(m,'input');
+      const cls=chg==null?'':chg<0?'down':chg>0?'up':'';
+      const tail=chg==null?'':(chg<0?' ↓ ':chg>0?' ↑ ':' ')+Math.abs(chg).toFixed(1)+'%';
+      const cur=m.currency==='CNY'?'¥':'$';
+      return '<div><span>'+m.name+' · 输入</span><span class="'+cls+'">'+cur+Number(m.input).toFixed(2)+tail+'</span></div>';
+    }).join('');
+  }
+  function renderAll(){renderLegend();renderChart();renderTable();renderKpis();renderWeeklyPreview();miniChart();renderNews('all')}
   function applyData(d){
     if(!d||!Array.isArray(d.models))return false;
-    const text=d.models.filter(m=>!m.kind||m.kind==='text');
-    const gen=d.models.filter(m=>m.kind==='gen');
-    if(text.length)textModels=text;
-    if(gen.length)genModels=gen;
+    // prices.json 是模型清单的唯一数据源：整体替换，不再与任何内置清单合并。
+    textModels=d.models.filter(m=>!m.kind||m.kind==='text');
+    genModels=d.models.filter(m=>m.kind==='gen');
+    dataIsLive=true;
+    state.hidden.clear();
     // 图表右端跟随最新真实快照日期，保证真实点坐标与日期一致
     for(const m of d.models){
       for(const h of (Array.isArray(m.history)?m.history:[])){
@@ -560,7 +595,7 @@
     seriesTextIn=buildSeries(textModels,'input');
     seriesTextOut=buildSeries(textModels,'output');
     seriesGen=buildSeries(genModels,'price');
-    if(Array.isArray(d.news))news=d.news;
+    news=Array.isArray(d.news)?d.news:[];
     if(d.updated){
       const bar=document.querySelector('.syncbar .sync-item b');
       if(bar)bar.textContent=d.updated;
@@ -571,9 +606,14 @@
     renderAll();
     if(location.protocol==='file:')return;
     fetch('prices.json',{cache:'no-store'})
-      .then(r=>r.ok?r.json():Promise.reject())
-      .then(d=>{if(applyData(d))renderAll()})
-      .catch(()=>{});
+      .then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
+      .then(d=>{if(!applyData(d))throw new Error('prices.json 格式非法');renderAll()})
+      .catch(e=>{
+        const warn=document.createElement('div');
+        warn.setAttribute('style','margin:12px auto;max-width:1180px;padding:10px 14px;border-radius:10px;background:#fff3f2;color:#a8271d;font-size:12px');
+        warn.textContent='[数据加载失败] prices.json 不可用（'+e.message+'）：当前显示的是示例占位，不代表真实在架模型。';
+        document.body.insertBefore(warn,document.body.firstChild);
+      });
   }
   bootstrap();
 })();
