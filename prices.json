@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11 09:38",
+  "updated": "2026-12-11 09:53",
   "note": "模型清单由抓价脚本每次从 OpenRouter /api/v1/models 实时在架清单自动发现并重建：下架自动移除、新上架主流模型自动出现，名称/价格/来源全部来自实时接口，无写死模型。 筛选：排除路由变体(~)与 :free/:batch/:tee/:pro 等档位；纯文本输出；按 created 只留最近 500 天；主流大厂优先且同厂商最多 2 个，国内/国际各 7 个；生成类从 image_output/audio_output 正数条目选 4 个。 文本价格 = OpenRouter pricing.prompt/completion ×1e6（美元/百万 token，currency=CNY 时按 USD_CNY 换算人民币）；生成类价格 = pricing.image_output/audio_output ×1e6 的「美元/百万 token 输出价」，不是每张图/每条语音的单价。 history 只存脚本真实抓到的快照 {date, price, output?}（文本 price=输入价、output=输出价；生成类 price=输出价）；仍在架且再次入选的模型继承原 history，同日重跑覆盖、不同日追加。 OpenRouter 无历史价 API，前端最近 90 天演示区间由真实当前价确定性生成并明确标注为演示段，不是真实报价。脚本只读环境变量 USD_CNY，不存任何密钥。",
   "modelSource": "OpenRouter /api/v1/models（每次抓价动态发现，按需筛选在架主流模型）",
   "selection": {
