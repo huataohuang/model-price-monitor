@@ -1,0 +1,39 @@
+name: 每周更新模型价格
+
+# 每周一北京时间 03:00（UTC 周日 19:00）抓价，推送到仓库后 GitHub Pages 自动重新发布
+on:
+  schedule:
+    - cron: '0 19 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 配置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 抓取并写回价格
+        env:
+          USD_CNY: ${{ secrets.USD_CNY }}
+        run: node scripts/fetch_prices.js
+
+      - name: 提交变更
+        run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add prices.json
+          if git diff --cached --quiet; then
+            echo "价格无变化，跳过提交"
+          else
+            git commit -m "chore: 每周自动更新模型价格 $(date -u +%Y-%m-%d)"
+            git push
+          fi
