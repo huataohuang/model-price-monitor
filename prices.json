@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11 09:22",
+  "updated": "2026-12-11 09:29",
   "note": "文本类价格来自 OpenRouter models 接口的 prompt/completion 字段（美元/百万 token，国内模型按 USD_CNY 换算人民币）；生成类价格来自 OpenRouter pricing.image_output / audio_output，字段为每 token 输出价，×1e6 后按美元/百万 token 展示。history 只存脚本真实抓到的快照 {date, price, output?}（文本 price=输入价，output=输出价；生成类 price=输出价），同日重跑覆盖、不同日追加。OpenRouter 无历史价 API，前端最近 90 天演示曲线由真实当前价确定性生成并明确标注为演示段，不是真实报价。每周抓价脚本覆盖本文件并推送到仓库，GitHub Pages 自动重新发布。国内生成类暂无可公开抓价的数据源，不为凑数编造价格。",
   "models": [
     {
