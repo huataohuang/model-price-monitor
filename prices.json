@@ -1,172 +1,349 @@
 {
-  "updated": "2026-12-11 09:29",
-  "note": "文本类价格来自 OpenRouter models 接口的 prompt/completion 字段（美元/百万 token，国内模型按 USD_CNY 换算人民币）；生成类价格来自 OpenRouter pricing.image_output / audio_output，字段为每 token 输出价，×1e6 后按美元/百万 token 展示。history 只存脚本真实抓到的快照 {date, price, output?}（文本 price=输入价，output=输出价；生成类 price=输出价），同日重跑覆盖、不同日追加。OpenRouter 无历史价 API，前端最近 90 天演示曲线由真实当前价确定性生成并明确标注为演示段，不是真实报价。每周抓价脚本覆盖本文件并推送到仓库，GitHub Pages 自动重新发布。国内生成类暂无可公开抓价的数据源，不为凑数编造价格。",
+  "updated": "2026-12-11 09:38",
+  "note": "模型清单由抓价脚本每次从 OpenRouter /api/v1/models 实时在架清单自动发现并重建：下架自动移除、新上架主流模型自动出现，名称/价格/来源全部来自实时接口，无写死模型。 筛选：排除路由变体(~)与 :free/:batch/:tee/:pro 等档位；纯文本输出；按 created 只留最近 500 天；主流大厂优先且同厂商最多 2 个，国内/国际各 7 个；生成类从 image_output/audio_output 正数条目选 4 个。 文本价格 = OpenRouter pricing.prompt/completion ×1e6（美元/百万 token，currency=CNY 时按 USD_CNY 换算人民币）；生成类价格 = pricing.image_output/audio_output ×1e6 的「美元/百万 token 输出价」，不是每张图/每条语音的单价。 history 只存脚本真实抓到的快照 {date, price, output?}（文本 price=输入价、output=输出价；生成类 price=输出价）；仍在架且再次入选的模型继承原 history，同日重跑覆盖、不同日追加。 OpenRouter 无历史价 API，前端最近 90 天演示区间由真实当前价确定性生成并明确标注为演示段，不是真实报价。脚本只读环境变量 USD_CNY，不存任何密钥。",
+  "modelSource": "OpenRouter /api/v1/models（每次抓价动态发现，按需筛选在架主流模型）",
+  "selection": {
+    "maxAgeDays": 500,
+    "textPerRegion": 7,
+    "genTarget": 4,
+    "perVendorCap": 2,
+    "vendorPenaltyDays": 180,
+    "familyPenaltyDays": 200,
+    "excludedVariantSuffixes": [
+      "batch",
+      "free",
+      "tee",
+      "pro",
+      "nitro",
+      "thinking",
+      "extended"
+    ]
+  },
   "models": [
     {
-      "id": "gpt4o",
-      "name": "GPT-4o",
-      "vendor": "OpenAI",
-      "region": "intl",
-      "color": "#10a37f",
-      "input": 2.5,
-      "output": 10,
-      "decay": 1.55,
-      "src": "OpenRouter",
-      "or_model": "openai/gpt-4o",
-      "currency": "USD",
-      "history": [
-        {
-          "date": "2026-12-11",
-          "price": 2.5,
-          "output": 10
-        }
-      ]
-    },
-    {
-      "id": "claude37",
-      "name": "Claude 3.7 Sonnet",
-      "vendor": "Anthropic",
-      "region": "intl",
-      "color": "#ff9f0a",
-      "input": 3,
-      "output": 15,
-      "decay": 1.12,
-      "src": "官网",
-      "or_model": "anthropic/claude-3.7-sonnet",
-      "currency": "USD",
-      "history": []
-    },
-    {
-      "id": "gemini2f",
-      "name": "Gemini 2.0 Flash",
-      "vendor": "Google",
-      "region": "intl",
-      "color": "#0a84ff",
-      "input": 0.1,
-      "output": 0.4,
-      "decay": 1.8,
-      "src": "OpenRouter",
-      "or_model": "google/gemini-2.0-flash-001",
-      "currency": "USD",
-      "history": []
-    },
-    {
-      "id": "llama33",
-      "name": "Llama 3.3 70B",
-      "vendor": "Meta",
-      "region": "intl",
-      "color": "#ffd60a",
-      "input": 0.59,
-      "output": 0.79,
-      "decay": 1.7,
-      "src": "OpenRouter",
-      "or_model": "meta-llama/llama-3.3-70b-instruct",
-      "currency": "USD",
-      "history": [
-        {
-          "date": "2026-12-11",
-          "price": 0.59,
-          "output": 0.79
-        }
-      ]
-    },
-    {
-      "id": "dsv3",
-      "name": "DeepSeek V3",
-      "vendor": "深度求索",
-      "region": "cn",
-      "color": "#5e5ce6",
-      "input": 2.3,
-      "output": 6.41,
-      "decay": 2.4,
-      "src": "OpenRouter",
-      "or_model": "deepseek/deepseek-chat",
-      "currency": "CNY",
-      "history": [
-        {
-          "date": "2026-12-11",
-          "price": 2.3,
-          "output": 6.41
-        }
-      ]
-    },
-    {
-      "id": "qwen3",
-      "name": "Qwen3 235B",
+      "id": "qwen-qwen4-35b-a3b",
+      "name": "Qwen4 35B A3B",
       "vendor": "阿里",
       "region": "cn",
       "color": "#ff375f",
-      "input": 1.37,
-      "output": 5.6,
-      "decay": 2.2,
-      "src": "OpenRouter",
-      "or_model": "qwen/qwen3-235b-a22b",
-      "currency": "CNY",
-      "history": []
-    },
-    {
-      "id": "kimi2",
-      "name": "Kimi K2",
-      "vendor": "月之暗面",
-      "region": "cn",
-      "color": "#30d158",
-      "input": 4.2,
-      "output": 16,
+      "input": 0.17,
+      "output": 1.04,
       "decay": 1.6,
-      "src": "官网",
-      "or_model": "moonshotai/kimi-k2",
-      "currency": "CNY",
-      "history": []
-    },
-    {
-      "id": "glm45",
-      "name": "GLM-4.5",
-      "vendor": "智谱",
-      "region": "cn",
-      "color": "#64d2ff",
-      "input": 4.32,
-      "output": 15.84,
-      "decay": 1.9,
       "src": "OpenRouter",
-      "or_model": "z-ai/glm-4.5",
+      "or_model": "qwen/qwen4-35b-a3b",
       "currency": "CNY",
+      "created": 1796350868,
       "history": [
         {
           "date": "2026-12-11",
-          "price": 4.32,
-          "output": 15.84
+          "price": 0.17,
+          "output": 1.04
         }
       ]
     },
     {
-      "id": "gemini31flash-image",
-      "name": "Gemini 3.1 Flash Image",
+      "id": "minimax-minimax-m4",
+      "name": "MiniMax M4",
+      "vendor": "MiniMax",
+      "region": "cn",
+      "color": "#bf5af2",
+      "input": 5.76,
+      "output": 22.32,
+      "decay": 1.4,
+      "src": "OpenRouter",
+      "or_model": "minimax/minimax-m4",
+      "currency": "CNY",
+      "created": 1796311489,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 5.76,
+          "output": 22.32
+        }
+      ]
+    },
+    {
+      "id": "z-ai-glm-5-4",
+      "name": "GLM 5.4",
+      "vendor": "智谱",
+      "region": "cn",
+      "color": "#64d2ff",
+      "input": 10.08,
+      "output": 31.68,
+      "decay": 2.3,
+      "src": "OpenRouter",
+      "or_model": "z-ai/glm-5.4",
+      "currency": "CNY",
+      "created": 1796186836,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 10.08,
+          "output": 31.68
+        }
+      ]
+    },
+    {
+      "id": "tencent-hy4-flash",
+      "name": "Hy4 flash",
+      "vendor": "腾讯",
+      "region": "cn",
+      "color": "#ff453a",
+      "input": 0.5,
+      "output": 2.02,
+      "decay": 2.3,
+      "src": "OpenRouter",
+      "or_model": "tencent/hy4-flash",
+      "currency": "CNY",
+      "created": 1794838706,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 0.5,
+          "output": 2.02
+        }
+      ]
+    },
+    {
+      "id": "baidu-ernie-light-dt-1-0-intl",
+      "name": "ERNIE-Light-DT-1.0",
+      "vendor": "百度",
+      "region": "cn",
+      "color": "#4e8cff",
+      "input": 8.14,
+      "output": 28.37,
+      "decay": 1.4,
+      "src": "OpenRouter",
+      "or_model": "baidu/ernie-light-dt-1.0-intl",
+      "currency": "CNY",
+      "created": 1794331260,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 8.14,
+          "output": 28.37
+        }
+      ]
+    },
+    {
+      "id": "deepseek-deepseek-v4-1-flash-1017",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "vendor": "深度求索",
+      "region": "cn",
+      "color": "#5e5ce6",
+      "input": 0.32,
+      "output": 1.8,
+      "decay": 1.3,
+      "src": "OpenRouter",
+      "or_model": "deepseek/deepseek-v4.1-flash-1017",
+      "currency": "CNY",
+      "created": 1792225624,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 0.32,
+          "output": 1.8
+        }
+      ]
+    },
+    {
+      "id": "moonshotai-kimi-k3-1-pro",
+      "name": "Kimi K3.1 Pro",
+      "vendor": "月之暗面",
+      "region": "cn",
+      "color": "#30d158",
+      "input": 1.82,
+      "output": 58.32,
+      "decay": 1.3,
+      "src": "OpenRouter",
+      "or_model": "moonshotai/kimi-k3.1-pro",
+      "currency": "CNY",
+      "created": 1792778188,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 1.82,
+          "output": 58.32
+        }
+      ]
+    },
+    {
+      "id": "amazon-ergo-1-0",
+      "name": "Amazon Ergo",
+      "vendor": "Amazon",
+      "region": "intl",
+      "color": "#ff9900",
+      "input": 1,
+      "output": 3,
+      "decay": 1.9,
+      "src": "OpenRouter",
+      "or_model": "amazon/ergo-1.0",
+      "currency": "USD",
+      "created": 1796147413,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 1,
+          "output": 3
+        }
+      ]
+    },
+    {
+      "id": "mistralai-pixtral-large-2502",
+      "name": "Pixtral Large 2502",
+      "vendor": "Mistral",
+      "region": "intl",
+      "color": "#ff6b35",
+      "input": 2,
+      "output": 6,
+      "decay": 1.4,
+      "src": "OpenRouter",
+      "or_model": "mistralai/pixtral-large-2502",
+      "currency": "USD",
+      "created": 1795135865,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 2,
+          "output": 6
+        }
+      ]
+    },
+    {
+      "id": "google-gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "vendor": "Google",
+      "region": "intl",
+      "color": "#0a84ff",
+      "input": 3,
+      "output": 15,
+      "decay": 1.6,
+      "src": "OpenRouter",
+      "or_model": "google/gemini-4-neon",
+      "currency": "USD",
+      "created": 1795006977,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 3,
+          "output": 15
+        }
+      ]
+    },
+    {
+      "id": "openai-gpt-6-2-astra",
+      "name": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "region": "intl",
+      "color": "#10a37f",
+      "input": 8,
+      "output": 40,
+      "decay": 2.2,
+      "src": "OpenRouter",
+      "or_model": "openai/gpt-6.2-astra",
+      "currency": "USD",
+      "created": 1794938423,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 8,
+          "output": 40
+        }
+      ]
+    },
+    {
+      "id": "anthropic-claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "region": "intl",
+      "color": "#ff9f0a",
+      "input": 8,
+      "output": 40,
+      "decay": 1.9,
+      "src": "OpenRouter",
+      "or_model": "anthropic/claude-fable-5.2",
+      "currency": "USD",
+      "created": 1794253781,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 8,
+          "output": 40
+        }
+      ]
+    },
+    {
+      "id": "meta-muse-ember",
+      "name": "Muse Ember",
+      "vendor": "Meta",
+      "region": "intl",
+      "color": "#ffd60a",
+      "input": 0.1,
+      "output": 0.5,
+      "decay": 1.3,
+      "src": "OpenRouter",
+      "or_model": "meta/muse-ember",
+      "currency": "USD",
+      "created": 1794247648,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 0.1,
+          "output": 0.5
+        }
+      ]
+    },
+    {
+      "id": "x-ai-grok-4-7",
+      "name": "Grok 4.7",
+      "vendor": "xAI",
+      "region": "intl",
+      "color": "#8e8e93",
+      "input": 2,
+      "output": 6,
+      "decay": 1.6,
+      "src": "OpenRouter",
+      "or_model": "x-ai/grok-4.7",
+      "currency": "USD",
+      "created": 1790007541,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 2,
+          "output": 6
+        }
+      ]
+    },
+    {
+      "id": "google-gemini-nano-banana-3",
+      "name": "Nano Banana 3",
       "vendor": "Google · 图像",
       "region": "intl",
       "color": "#0a84ff",
-      "price": 60,
-      "decay": 1.4,
+      "price": 30,
+      "decay": 1.3,
       "unit": "美元/百万 token（图像输出）",
       "src": "OpenRouter",
       "kind": "gen",
       "gen_priority": [
         "openrouter"
       ],
-      "or_model": "google/gemini-3.1-flash-image",
+      "or_model": "google/gemini-nano-banana-3",
       "or_price_field": "image_output",
       "currency": "USD",
       "price_min": 0.01,
-      "price_max": 100000,
+      "price_max": 10000000,
       "gen_source": "OpenRouter",
+      "created": 1796749366,
       "history": [
         {
           "date": "2026-12-11",
-          "price": 60
+          "price": 30
         }
       ]
     },
     {
-      "id": "gpt54image",
+      "id": "openai-gpt-5-4-image-2",
       "name": "GPT-5.4 Image 2",
       "vendor": "OpenAI · 图像",
       "region": "intl",
@@ -183,8 +360,9 @@
       "or_price_field": "image_output",
       "currency": "USD",
       "price_min": 0.01,
-      "price_max": 100000,
+      "price_max": 10000000,
       "gen_source": "OpenRouter",
+      "created": 1776797528,
       "history": [
         {
           "date": "2026-12-11",
@@ -193,11 +371,39 @@
       ]
     },
     {
-      "id": "gptaudio",
+      "id": "google-gemini-3-1-flash-lite-image",
+      "name": "Nano Banana 2 Lite (Gemini 3.1 Flash Lite Image)",
+      "vendor": "Google · 图像",
+      "region": "intl",
+      "color": "#0a84ff",
+      "price": 30,
+      "decay": 1.7,
+      "unit": "美元/百万 token（图像输出）",
+      "src": "OpenRouter",
+      "kind": "gen",
+      "gen_priority": [
+        "openrouter"
+      ],
+      "or_model": "google/gemini-3.1-flash-lite-image",
+      "or_price_field": "image_output",
+      "currency": "USD",
+      "price_min": 0.01,
+      "price_max": 10000000,
+      "gen_source": "OpenRouter",
+      "created": 1782837225,
+      "history": [
+        {
+          "date": "2026-12-11",
+          "price": 30
+        }
+      ]
+    },
+    {
+      "id": "openai-gpt-audio",
       "name": "GPT Audio",
       "vendor": "OpenAI · 语音",
       "region": "intl",
-      "color": "#bf5af2",
+      "color": "#10a37f",
       "price": 64,
       "decay": 1.25,
       "unit": "美元/百万 token（语音输出）",
@@ -210,39 +416,13 @@
       "or_price_field": "audio_output",
       "currency": "USD",
       "price_min": 0.01,
-      "price_max": 100000,
+      "price_max": 10000000,
       "gen_source": "OpenRouter",
+      "created": 1768862569,
       "history": [
         {
           "date": "2026-12-11",
           "price": 64
-        }
-      ]
-    },
-    {
-      "id": "gptaudiomin",
-      "name": "GPT Audio Mini",
-      "vendor": "OpenAI · 语音",
-      "region": "intl",
-      "color": "#64d2ff",
-      "price": 2.4,
-      "decay": 1.25,
-      "unit": "美元/百万 token（语音输出）",
-      "src": "OpenRouter",
-      "kind": "gen",
-      "gen_priority": [
-        "openrouter"
-      ],
-      "or_model": "openai/gpt-audio-mini",
-      "or_price_field": "audio_output",
-      "currency": "USD",
-      "price_min": 0.01,
-      "price_max": 100000,
-      "gen_source": "OpenRouter",
-      "history": [
-        {
-          "date": "2026-12-11",
-          "price": 2.4
         }
       ]
     }
