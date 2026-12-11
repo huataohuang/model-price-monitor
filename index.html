@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="主流大模型价格监控 - 数据看板与服务号周报预览（只读展示）">
+<title>模型价格监控 · 数据看板</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root{
+    --bg:#f5f5f7; --surface:#ffffff; --surface-2:#fbfbfd; --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#8e8e93;
+    --line:#e8e8ed; --blue:#0071e3; --blue-soft:rgba(0,113,227,.10); --green:#34c759; --red:#ff3b30; --orange:#ff9f0a;
+    --shadow:0 1px 2px rgba(0,0,0,.04),0 12px 36px rgba(0,0,0,.06); --r-lg:22px; --r-sm:10px; --ease:cubic-bezier(.22,1,.36,1);
+  }
+  html[data-theme="dark"]{
+    --bg:#000000; --surface:#1c1c1e; --surface-2:#2c2c2e; --ink:#f5f5f7; --ink-2:#a1a1a6; --ink-3:#8e8e93;
+    --line:#3a3a3c; --blue:#0a84ff; --blue-soft:rgba(10,132,255,.16); --shadow:0 1px 2px rgba(0,0,0,.5),0 16px 40px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .4s var(--ease),color .4s var(--ease)}
+  .num{font-variant-numeric:tabular-nums}
+  nav{position:sticky;top:0;z-index:50;display:flex;justify-content:center;padding:14px 20px 0}
+  .nav-inner{width:min(1180px,100%);height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 0 18px;background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border:1px solid rgba(255,255,255,.6);border-radius:14px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  html[data-theme="dark"] .nav-inner{background:rgba(28,28,30,.72);border-color:rgba(255,255,255,.08)}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .brand-mark{width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#0a84ff,#5e5ce6);display:grid;place-items:center;color:#fff;font-size:14px}
+  .nav-right{display:flex;align-items:center;gap:8px}
+  .nav-tabs{display:inline-flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .nav-tabs button{border:0;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;padding:6px 13px;border-radius:8px;white-space:nowrap}
+  .nav-tabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  main{max-width:1180px;margin:0 auto;padding:34px 20px 80px}
+  .view{display:none}.view.on{display:block}
+  .hero{max-width:780px;margin:0 auto 28px;text-align:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--blue);background:var(--blue-soft);padding:6px 12px;border-radius:980px;font-weight:600;margin-bottom:16px}
+  h1{font-size:38px;line-height:1.14;letter-spacing:-.035em;margin:0 0 14px;font-weight:650}
+  .sub{font-size:16px;line-height:1.55;color:var(--ink-2);margin:0 auto;max-width:660px}
+  .syncbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;justify-content:center;margin:22px auto 0;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:980px;box-shadow:var(--shadow);width:fit-content;max-width:100%}
+  .sync-item{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-2);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(52,199,89,.14)}
+  .sep{width:1px;height:18px;background:var(--line)}
+  button{font-family:inherit;cursor:pointer;transition:transform .25s var(--ease),background .25s var(--ease),color .25s var(--ease),opacity .25s var(--ease)}
+  button:active{transform:scale(.97)}
+  button:focus-visible{outline:3px solid rgba(0,113,227,.45);outline-offset:2px}
+  .btn{border:0;border-radius:980px;padding:9px 16px;font-size:13px;font-weight:600}
+  .btn-ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+  .btn-ghost:hover{background:var(--bg)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 0 18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+  .kpi{padding:18px 20px}
+  .kpi .label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+  .kpi .value{font-size:28px;font-weight:650;letter-spacing:-.03em;margin-top:8px}
+  .kpi .foot{font-size:12px;color:var(--ink-3);margin-top:4px}
+  .up{color:var(--red)} .down{color:var(--green)}
+  .panel{padding:22px 24px;margin-bottom:18px}
+  .panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+  .panel-title{font-size:19px;font-weight:620;letter-spacing:-.02em;margin:0}
+  .panel-sub{font-size:12px;color:var(--ink-3);margin-top:4px}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px}
+  .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .badge{font-size:11px;color:var(--ink-3);border:1px solid var(--line);border-radius:980px;padding:4px 9px;background:var(--surface-2);white-space:nowrap}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:4px 0 14px}
+  .legend button{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--ink);font-size:12px;padding:4px 6px;border-radius:8px;opacity:1}
+  .legend button.off{opacity:.32}
+  .swatch{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+  .chart-wrap{position:relative;width:100%;height:340px}
+  svg{display:block;width:100%;height:100%;overflow:visible}
+  .grid-line{stroke:var(--line);stroke-width:1}
+  .axis-text{fill:var(--ink-3);font-size:11px;font-family:inherit}
+  .line{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .crosshair{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:4 4;opacity:0}
+  .tooltip{position:absolute;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .18s var(--ease),transform .18s var(--ease);background:rgba(255,255,255,.94);backdrop-filter:blur(14px);color:#1d1d1f;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.14);font-size:12px;min-width:170px;z-index:5}
+  html[data-theme="dark"] .tooltip{background:rgba(44,44,46,.94);color:#f5f5f7;border-color:rgba(255,255,255,.08)}
+  .tooltip .tt-date{font-weight:600;margin-bottom:7px;font-size:11px;color:var(--ink-2)}
+  .tt-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:2px 0}
+  .tt-row span:first-child{display:flex;align-items:center;gap:6px}
+  .lower-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11px;color:var(--ink-3);font-weight:600;padding:0 10px 10px;border-bottom:1px solid var(--line)}
+  td{padding:11px 10px;border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+  .mname{font-weight:600} .mvendor{font-size:11px;color:var(--ink-3);margin-top:2px}
+  .src{font-size:10px;padding:3px 7px;border-radius:980px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+  .news-item{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .news-item:last-child{border-bottom:0}
+  .news-tag{font-size:10px;font-weight:600;padding:3px 8px;border-radius:980px;white-space:nowrap;height:fit-content}
+  .news-tag.release{background:rgba(10,132,255,.13);color:var(--blue)}
+  .news-tag.price{background:rgba(52,199,89,.15);color:#248a3d}
+  .news-tag.policy{background:rgba(255,159,10,.16);color:#b26a00}
+  .news-title{font-size:13px;font-weight:600;line-height:1.45}
+  .news-meta{font-size:11px;color:var(--ink-3);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
+  .news-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .news-filter button{font-size:11px;padding:5px 11px;border-radius:980px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font-weight:600}
+  .news-filter button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+  .notice{margin-top:12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--blue-soft);color:var(--ink-2);font-size:11px;line-height:1.6}
+  .notice b{color:var(--ink);font-weight:600}
+  .log{font-size:12px;color:var(--ink-2)}
+  .log-row{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .log-row:last-child{border-bottom:0}
+  .log-time{color:var(--ink-3);min-width:118px;font-variant-numeric:tabular-nums}
+  .tag{font-size:10px;padding:2px 7px;border-radius:980px;font-weight:600;white-space:nowrap}
+  .tag.ok{background:rgba(52,199,89,.14);color:#248a3d}
+  .tag.info{background:var(--blue-soft);color:var(--blue)}
+  .setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .setting:last-child{border-bottom:0}
+  .setting .k{font-size:13px;font-weight:600}
+  .setting .v{font-size:12px;color:var(--ink-2);margin-top:3px}
+  .phone-row{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  .phone-col{width:min(320px,100%)}
+  .phone-cap{text-align:center;font-size:12px;color:var(--ink-2);margin-bottom:10px;font-weight:600}
+  .phone{margin:0 auto;width:100%;background:var(--bg);border-radius:26px;padding:10px;border:8px solid #1d1d1f;box-shadow:0 14px 40px rgba(0,0,0,.2)}
+  .phone-screen{background:var(--surface);border-radius:16px;overflow:hidden;min-height:420px}
+  .phone-top{background:#fff;color:#1d1d1f;padding:14px 14px 12px}
+  .phone-acc{display:flex;align-items:center;gap:9px}
+  .phone-acc .a{width:30px;height:30px;border-radius:8px;background:linear-gradient(145deg,#0a84ff,#5e5ce6);display:grid;place-items:center;color:#fff;font-size:13px}
+  .phone-acc b{font-size:13px;display:block}
+  .phone-acc small{font-size:10px;color:#8e8e93}
+  .phone-body{padding:14px}
+  .phone-title{font-size:17px;font-weight:650;color:#1d1d1f;letter-spacing:-.02em;line-height:1.3}
+  .phone-desc{font-size:12px;color:#6e6e73;line-height:1.55;margin-top:7px}
+  .phone-chart{height:88px;margin:12px 0;border-radius:10px;background:#f5f5f7;padding:8px}
+  .phone-list{border-top:1px solid #ececef;padding-top:10px;font-size:11px;color:#3a3a3c}
+  .phone-list div{display:flex;justify-content:space-between;padding:3px 0}
+  .phone-foot{font-size:9px;color:#a1a1a6;border-top:1px solid #ececef;padding:9px 14px;background:#fbfbfd}
+  .subscribe-hero{background:linear-gradient(145deg,#0a84ff,#5e5ce6);height:96px;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:600;letter-spacing:-.02em}
+  .subscribe-body{padding:16px 14px;text-align:center}
+  .subscribe-body .t{font-size:15px;font-weight:650;color:#1d1d1f}
+  .subscribe-body .d{font-size:11px;color:#8e8e93;line-height:1.6;margin:8px 0 14px}
+  .subscribe-btn{background:#0071e3;color:#fff;border:0;border-radius:980px;padding:9px 20px;font-size:12px;font-weight:600}
+  .msg-row{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid #f0f0f2;align-items:flex-start}
+  .msg-icon{width:34px;height:34px;border-radius:8px;background:linear-gradient(145deg,#0a84ff,#5e5ce6);display:grid;place-items:center;color:#fff;font-size:14px;flex:none}
+  .msg-t{font-size:12px;font-weight:600;color:#1d1d1f}
+  .msg-d{font-size:10px;color:#8e8e93;margin-top:3px;line-height:1.5}
+  .msg-time{font-size:9px;color:#c0c0c4;margin-left:auto;white-space:nowrap}
+  footer{text-align:center;font-size:11px;color:var(--ink-3);line-height:1.7;padding:10px 20px}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.lower-grid{grid-template-columns:1fr}h1{font-size:30px}.chart-wrap{height:300px}}
+  @media(max-width:560px){main{padding:24px 14px 60px}.panel{padding:18px 14px}.hero{margin-bottom:20px}.syncbar{border-radius:18px}.nav-inner{flex-wrap:wrap;height:auto;padding:10px 12px;gap:8px}.nav-tabs{order:3;width:100%;justify-content:center}}
+  @media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><span class="brand-mark">◎</span><span>模型价格监控</span></div>
+    <div class="nav-right">
+      <div class="nav-tabs" id="navTabs">
+        <button class="on" data-view="dashboard">数据看板</button>
+        <button data-view="wechat">服务号周报</button>
+      </div>
+      <button class="btn btn-ghost" id="themeBtn" aria-label="切换深浅色">外观</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+<!-- 视图 1：数据看板（只读） -->
+<div class="view on" id="view-dashboard">
+  <section class="hero">
+    <div class="eyebrow">每日同步 · 价格趋势 · 新闻聚合</div>
+    <h1>主流大模型价格，<br>每天看一条曲线就够了</h1>
+    <p class="sub">聚合官网、OpenRouter 与硅基流动报价，追踪输入与输出价格走势。凌晨自动同步，趋势与变动在这里集中呈现。</p>
+    <div class="syncbar">
+      <span class="sync-item"><span class="dot"></span><span>同步正常</span></span>
+      <span class="sep"></span>
+      <span class="sync-item">上次同步 <b class="num">12-10 03:02</b></span>
+      <span class="sep"></span>
+      <span class="sync-item">下次 <b class="num">12-11 03:00</b></span>
+    </div>
+  </section>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="label">监控模型</div><div class="value num">12</div><div class="foot">国内 4 · 国际 8 · 代表性样本</div></div>
+    <div class="card kpi"><div class="label">文本均价（输入）</div><div class="value num">¥2.25<span style="font-size:14px;color:var(--ink-3)"> /M</span></div><div class="foot">国内人民币口径 · <span class="down">↓ 2.4%</span> 较上周</div></div>
+    <div class="card kpi"><div class="label">今日调价模型</div><div class="value num">3</div><div class="foot"><span class="down">2 家降价</span> · <span class="up">1 家涨价</span></div></div>
+    <div class="card kpi"><div class="label">数据源覆盖</div><div class="value num">3</div><div class="foot">官网 · OpenRouter · 硅基流动</div></div>
+  </section>
+
+  <section class="card panel">
+    <div class="panel-head">
+      <div><h2 class="panel-title">价格走势</h2><div class="panel-sub" id="chartSub">国内文本模型 · 输入价（人民币 / 百万 token）</div></div>
+      <div class="controls">
+        <span class="badge">生成类真实抓价</span>
+        <div class="seg" id="regionSeg"><button class="on" data-region="cn">国内模型</button><button data-region="intl">国际模型</button></div>
+        <div class="seg" id="catSeg"><button class="on" data-cat="text">文本</button><button data-cat="gen">生成类</button></div>
+        <div class="seg" id="metricSeg"><button class="on" data-metric="input">输入价</button><button data-metric="output">输出价</button></div>
+        <div class="seg" id="rangeSeg"><button data-range="7">7天</button><button data-range="30">30天</button><button class="on" data-range="90">90天</button><button data-range="365">1年</button></div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="chart-wrap" id="chartWrap">
+      <svg id="chart" viewBox="0 0 1000 320" preserveAspectRatio="none" role="img" aria-label="模型价格趋势折线图"></svg>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+  </section>
+
+  <div class="lower-grid">
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">最新报价</h2><div class="panel-sub" id="tableSub">来源标记用于区分三源抓取</div></div><span class="badge">每周一 03:00 更新</span></div>
+      <table>
+        <thead><tr><th>模型</th><th>输入 / 单位</th><th>输出</th><th>日变动</th><th>来源</th></tr></thead>
+        <tbody id="priceTable"></tbody>
+      </table>
+      <div class="notice"><b>三源分工：</b><b>OpenRouter</b> 标准 models 接口做主价源；<b>原厂官网</b>权威但需逐家解析，做校验源；<b>硅基流动</b>国内模型人民币价，做补充源。<b>生成类口径：</b>取 OpenRouter <code>pricing.image_output</code> / <code>audio_output</code> ×1e6，真实单位是「美元/百万 token 输出价」，不是每张图/每条语音的单价；国内生成类暂无可公开抓价的数据源，不为凑数编造。口径不可混：列表价 ≠ 渠道价，美元 ≠ 人民币，输入/输出/缓存命中分开存。</div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><div><h2 class="panel-title">大模型动态 · 新闻聚合</h2><div class="panel-sub">今日抓取，按时间排序</div></div><span class="badge">官方公告 · RSS · 媒体</span></div>
+      <div class="news-filter" id="newsFilter">
+        <button class="on" data-f="all">全部</button><button data-f="release">模型发布</button><button data-f="price">调价</button><button data-f="policy">政策</button>
+      </div>
+      <div id="newsList"></div>
+      <div class="notice">本页只浏览结果。信源、条数与推送规则由后台配置。</div>
+    </section>
+  </div>
+
+  <section class="card panel">
+    <div class="panel-head"><div><h2 class="panel-title">同步与发布日志</h2><div class="panel-sub">失败会保留原始记录并提示下一步</div></div></div>
+    <div class="log" id="logBox">
+      <div class="log-row"><span class="log-time">12-06 09:00</span><span class="tag info">发布</span><span>周报已群发，触达 1,284 人（本月第 2 / 4 条）。</span></div>
+      <div class="log-row"><span class="log-time">12-10 03:02</span><span class="tag ok">同步</span><span>三源同步完成：OpenRouter 主价源 12 项、官网校验 8 项、硅基流动人民币价 5 项，1 项口径冲突已标记。</span></div>
+      <div class="log-row"><span class="log-time">12-09 03:01</span><span class="tag ok">同步</span><span>检测到 DeepSeek V3 输入价下调，已生成变动标记。</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- 视图 2：服务号周报（用户端预览） -->
+<div class="view" id="view-wechat">
+  <section class="hero" style="margin-bottom:24px">
+    <div class="eyebrow">用户视角 · 微信服务号</div>
+    <h1>用户在服务号里看到什么</h1>
+    <p class="sub">用户看不到任何配置控件。关注服务号后，每周收到一条价格周报，每月 4 条，落在认证服务号的群发规则内。</p>
+  </section>
+
+  <div class="phone-row">
+    <div class="phone-col">
+      <div class="phone-cap">① 关注服务号</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="subscribe-hero">◎</div>
+          <div class="subscribe-body">
+            <div class="t">模型价格监控</div>
+            <div class="d">关注服务号，每周六收到一条主流大模型价格周报，涨跌与趋势一目了然。</div>
+            <button class="subscribe-btn" id="subBtn">关注服务号</button>
+            <div class="d" style="margin:12px 0 0">已关注 1,284 人</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone-col">
+      <div class="phone-cap">② 每周群发周报</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-top"><div class="phone-acc"><div class="a">◎</div><div><b>模型价格监控</b><small>服务号 · 本周 周六 09:00</small></div></div></div>
+          <div class="phone-body">
+            <div class="phone-title">大模型价格周报 · 第 49 周</div>
+            <div class="phone-desc">本周主流模型输入价整体下行 2.4%，DeepSeek V3 与 Qwen3 继续下调；生成类按 OpenRouter 图像/语音输出价（美元/百万 token）展示。</div>
+            <div class="phone-chart"><svg id="miniChart" viewBox="0 0 280 72" preserveAspectRatio="none"></svg></div>
+            <div class="phone-list">
+              <div><span>DeepSeek V3 · 输入</span><span class="down">¥1.94 ↓ 6.9%</span></div>
+              <div><span>Qwen3 235B · 输入</span><span class="down">¥1.37 ↓ 5.0%</span></div>
+              <div><span>Claude 3.7 Sonnet</span><span class="up">$3.00 ↑ 1.2%</span></div>
+            </div>
+          </div>
+          <div class="phone-foot">数据来源 官网 / OpenRouter / 硅基流动 · 生成类为 OpenRouter 真实抓价（美元/百万 token） · 每周群发</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone-col">
+      <div class="phone-cap">③ 会话里的消息列表</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-top" style="padding-bottom:10px"><div class="phone-acc"><div class="a">◎</div><div><b>模型价格监控</b><small>服务号</small></div></div></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 49 周价格回顾</div><div class="msg-d">本周输入价下行 2.4%，DeepSeek V3 下调（本月第 2 条群发）</div></div><span class="msg-time">周六</span></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 48 周价格回顾</div><div class="msg-d">汇总本周模型价格变化（本月第 1 条群发）</div></div><span class="msg-time">12-01</span></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">周报 · 第 47 周价格回顾</div><div class="msg-d">DeepSeek V3 输入价下调，国产模型集体走低</div></div><span class="msg-time">11-24</span></div>
+          <div class="msg-row"><div class="msg-icon">◎</div><div><div class="msg-t">关注成功</div><div class="msg-d">已关注服务号，每周六收到价格周报</div></div><span class="msg-time">11-20</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer>前端展示页 · 数据只读，不含任何配置项。生成类价格为 OpenRouter 真实抓取的每百万 token 输出价；部分文本价格、新闻与触达数字仍为演示用途。后台配置在独立的 admin 页面。</footer>
+
+<script>
+(function(){
+  "use strict";
+  const $ = s => document.querySelector(s);
+  // 图表右端默认对齐真实快照日；HTTP 下载入 prices.json 后会推进到最新真实快照日期。
+  let now = new Date(2026,11,11);
+  let seriesMeta = {};
+  function seeded(seed){let s=seed>>>0;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+  function fmtDate(d){return (d.getMonth()+1)+'/'+d.getDate()}
+  function parseDate(s){const p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+  function dayDiff(a,b){const ua=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()),ub=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());return Math.round((ua-ub)/86400000)}
+
+  let textModels=[
+    {id:'gpt4o',name:'GPT-4o',vendor:'OpenAI',region:'intl',color:'#10a37f',input:2.5,output:10,decay:1.55,src:'官网'},
+    {id:'claude37',name:'Claude 3.7 Sonnet',vendor:'Anthropic',region:'intl',color:'#ff9f0a',input:3.0,output:15,decay:1.12,src:'官网'},
+    {id:'gemini2f',name:'Gemini 2.0 Flash',vendor:'Google',region:'intl',color:'#0a84ff',input:0.10,output:0.4,decay:1.8,src:'OpenRouter'},
+    {id:'llama33',name:'Llama 3.3 70B',vendor:'Meta',region:'intl',color:'#ffd60a',input:0.59,output:0.79,decay:1.7,src:'OpenRouter'},
+    {id:'dsv3',name:'DeepSeek V3',vendor:'深度求索',region:'cn',color:'#5e5ce6',input:2.3,output:6.41,decay:2.4,src:'官网'},
+    {id:'qwen3',name:'Qwen3 235B',vendor:'阿里',region:'cn',color:'#ff375f',input:1.37,output:5.60,decay:2.2,src:'OpenRouter'},
+    {id:'kimi2',name:'Kimi K2',vendor:'月之暗面',region:'cn',color:'#30d158',input:4.20,output:16.00,decay:1.6,src:'官网'},
+    {id:'glm45',name:'GLM-4.5',vendor:'智谱',region:'cn',color:'#64d2ff',input:4.32,output:15.84,decay:1.9,src:'OpenRouter'}
+  ];
+  // 仅 file:// 本地查看用的兜底：数值同步自 prices.json（生成类为 2026-12-11 真实抓取值，
+  // 文本类未命中模型的当前价仍属演示值）；HTTP 下由 prices.json 覆盖。
+  let genModels=[
+    {id:'gemini31flash-image',name:'Gemini 3.1 Flash Image',vendor:'Google · 图像',region:'intl',color:'#0a84ff',price:60,decay:1.4,unit:'美元/百万 token（图像输出）',src:'OpenRouter'},
+    {id:'gpt54image',name:'GPT-5.4 Image 2',vendor:'OpenAI · 图像',region:'intl',color:'#10a37f',price:30,decay:1.4,unit:'美元/百万 token（图像输出）',src:'OpenRouter'},
+    {id:'gptaudio',name:'GPT Audio',vendor:'OpenAI · 语音',region:'intl',color:'#bf5af2',price:64,decay:1.25,unit:'美元/百万 token（语音输出）',src:'OpenRouter'},
+    {id:'gptaudiomin',name:'GPT Audio Mini',vendor:'OpenAI · 语音',region:'intl',color:'#64d2ff',price:2.4,decay:1.25,unit:'美元/百万 token（语音输出）',src:'OpenRouter'}
+  ];
+
+  const DAYS=366;
+  // OpenRouter 官方 API 没有历史价端点，最近 90 天只能做确定性演示序列；真实快照始终优先覆盖。
+  const DEMO_DAYS=90;
+  /**
+   * 生成 366 天演示基线：最近 90 天用平滑曲线收敛到真实当前价（末点严格等于 target），
+   * 更早区间只是基线延伸。全部由 seeded 伪随机按模型/指标确定性生成，不写死任何价格点。
+   */
+  function demoBaseline(m,i,key,target){
+    const rnd=seeded(1000+i*97+key.length);
+    const start=target*(m.decay||1.5);
+    const n=5;
+    const cuts=[0.14,0.32,0.50,0.68,0.86].map(f=>f*(DAYS-1)+(rnd()-.5)*12);
+    const arr=[];
+    const demoStart=DAYS-DEMO_DAYS;
+    for(let d=0;d<DAYS;d++){
+      let price;
+      if(d>=demoStart){
+        const t=(d-demoStart)/(DEMO_DAYS-1);
+        const smooth=t*t*(3-2*t);
+        const trend=start+(target-start)*smooth;
+        const noise=(rnd()-.5)*0.006;
+        price=d===DAYS-1?target:+(trend*(1+noise)).toFixed(4);
+      }else{
+        price=start;
+        for(let k=0;k<n;k++){
+          const lo=start+(target-start)*(k/n),hi=start+(target-start)*((k+1)/n);
+          if(d>=cuts[k]+7){price=hi;continue}
+          if(d>cuts[k]-7){const x=(d-(cuts[k]-7))/14;price=lo+(hi-lo)*(x*x*(3-2*x));break}
+          price=lo;break;
+        }
+        price=+(price*(1+(rnd()-.5)*0.005)).toFixed(4);
+      }
+      arr.push(price);
+    }
+    return arr;
+  }
+  /**
+   * 真实 history 快照优先：≥2 个真实点时真实点原值 + 点间线性连接构成真实趋势；
+   * 真实点不足（如刚上线只有 1 点）时才用最近 90 天确定性演示序列填充，
+   * 演示段在副标题/图例/tooltip 明确标注，绝不冒充真实历史。
+   */
+  function buildSeries(list,key){
+    const out={},meta={};
+    list.forEach((m,i)=>{
+      const target=m[key]!=null?m[key]:m.price;
+      const arr=demoBaseline(m,i,key,target);
+      const real=[];
+      for(const h of (Array.isArray(m.history)?m.history:[])){
+        if(!h||!h.date||!/^\d{4}-\d{2}-\d{2}$/.test(h.date))continue;
+        const raw=key==='price'?h.price:(h[key]!=null?h[key]:h.price);
+        if(typeof raw!=='number'||!isFinite(raw)||raw<=0)continue;
+        const idx=DAYS-1-dayDiff(now,parseDate(h.date));
+        if(idx<0||idx>=DAYS)continue;
+        real.push({idx,value:raw,date:h.date});
+      }
+      real.sort((a,b)=>a.idx-b.idx);
+      // 去重：同一天只保留最后一个真实点
+      const uniq=real.filter((p,j)=>j===real.length-1||p.idx!==real[j+1].idx);
+      uniq.forEach(p=>{arr[p.idx]=p.value});
+      for(let k=0;k<uniq.length-1;k++){
+        const a=uniq[k],b=uniq[k+1];
+        if(b.idx-a.idx<=1)continue;
+        for(let j=a.idx+1;j<b.idx;j++){
+          const t=(j-a.idx)/(b.idx-a.idx);
+          arr[j]=+(a.value+(b.value-a.value)*t).toFixed(4);
+        }
+      }
+      // 最后一个真实点之后保持真实值水平，不再伪造涨跌
+      if(uniq.length){const last=uniq[uniq.length-1];for(let j=last.idx+1;j<DAYS;j++)arr[j]=last.value}
+      out[m.id]=arr;
+      meta[m.id]={realCount:uniq.length,firstDate:uniq.length?uniq[0].date:null,realIdx:new Set(uniq.map(p=>p.idx))};
+    });
+    seriesMeta={...seriesMeta,...meta};
+    return out;
+  }
+  let seriesTextIn=buildSeries(textModels,'input'),seriesTextOut=buildSeries(textModels,'output'),seriesGen=buildSeries(genModels,'price');
+
+  const state={region:'cn',cat:'text',metric:'input',range:90,hidden:new Set()};
+  function regionName(){return state.region==='cn'?'国内':'国际'}
+  function currentData(){
+    if(state.cat==='text') return {models:textModels.filter(m=>m.region===state.region),series:state.metric==='input'?seriesTextIn:seriesTextOut};
+    return {models:genModels.filter(m=>m.region===state.region),series:seriesGen};
+  }
+  function currency(){return state.region==='cn'?'¥':'$'}
+  function shortNum(v){return v.toFixed(2)}
+  function visibleDates(){const r=[];for(let i=state.range-1;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);r.push(d)}return r}
+
+  const svg=$('#chart'),tip=$('#tooltip');
+  const W=1000,H=320,pad={l:52,r:16,t:16,b:30};
+  let chartMeta={xs:[],ys:[],dates:[]};
+  function smoothPath(pts){
+    if(pts.length<2)return '';
+    let d='M '+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(let i=0;i<pts.length-1;i++){
+      const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+      d+=' C '+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function renderChart(){
+    const {models,series}=currentData();
+    const dates=visibleDates(),startIdx=DAYS-dates.length;
+    const active=models.filter(m=>!state.hidden.has(m.id));
+    let maxV=0,minV=Infinity;
+    active.forEach(m=>series[m.id].slice(startIdx).forEach(v=>{if(v>maxV)maxV=v;if(v<minV)minV=v}));
+    if(!active.length){maxV=1;minV=0}
+    const top=maxV*1.12||1,bottom=Math.max(0,minV-(maxV-minV)*0.18);
+    const pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
+    const xs=dates.map((_,i)=>pad.l+(i/(dates.length-1))*pw);
+    let grid='';
+    for(let g=0;g<=4;g++){
+      const y=pad.t+(g/4)*ph,val=top-(g/4)*(top-bottom);
+      grid+='<line class="grid-line" x1="'+pad.l+'" y1="'+y+'" x2="'+(W-pad.r)+'" y2="'+y+'"/>';
+      grid+='<text class="axis-text" x="'+(pad.l-8)+'" y="'+(y+4)+'" text-anchor="end">'+(state.cat==='gen'?'$'+val.toFixed(2):currency()+val.toFixed(val<1?2:1))+'</text>';
+    }
+    const labelCount=state.range<=7?7:5;let xlabels='';
+    for(let g=0;g<labelCount;g++){const idx=Math.round((g/(labelCount-1))*(dates.length-1));xlabels+='<text class="axis-text" x="'+xs[idx]+'" y="'+(H-8)+'" text-anchor="middle">'+fmtDate(dates[idx])+'</text>'}
+    let lines='';
+    active.forEach(m=>{
+      const pts=series[m.id].slice(startIdx).map((v,j)=>[xs[j],pad.t+ph-((v-bottom)/(top-bottom))*ph]);
+      const d=smoothPath(pts);
+      lines+='<path class="line" d="'+d+'" fill="none" stroke="'+m.color+'"/>';
+      const last=pts[pts.length-1];
+      lines+='<circle cx="'+last[0]+'" cy="'+last[1]+'" r="4" fill="'+m.color+'" stroke="var(--surface)" stroke-width="2"/>';
+    });
+    svg.innerHTML=grid+xlabels+'<line class="crosshair" id="cross" y1="'+pad.t+'" y2="'+(pad.t+ph)+'"/>'+lines;
+    chartMeta={xs,dates,startIdx,active,series};
+    updateSub();
+  }
+  /** 按当前视图汇总真实快照覆盖情况，绝不把演示插值说成真实历史 */
+  function trendInfo(models){
+    if(!models.length)return '';
+    let points=0,demoOnly=0,first=null;
+    models.forEach(m=>{
+      const meta=seriesMeta[m.id];
+      const n=meta?meta.realCount:0;
+      if(n>0){
+        points+=n;
+        if(meta.firstDate&&(!first||meta.firstDate<first))first=meta.firstDate;
+      }else demoOnly++;
+    });
+    const demoNote='最近 '+DEMO_DAYS+' 天演示区间（OpenRouter 无历史价 API，演示段非真实报价）';
+    if(!points)return demoNote+' · 无真实快照，曲线仅供示意';
+    let label='含 '+points+' 个真实快照点（起于 '+first+'，随每周抓取累积）';
+    if(demoOnly)label+=' · '+demoOnly+' 个模型无真实快照';
+    return label+' + '+demoNote;
+  }
+  function updateSub(){
+    const {models}=currentData();
+    if(state.cat==='gen'){
+      $('#chartSub').textContent=state.region==='cn'
+        ? '国内生成类 · 暂无可公开抓价的数据源（OpenRouter 生成类条目均为 Google/OpenAI）'
+        : '国际生成类 · 每百万 token 输出价（美元）· '+trendInfo(models);
+    } else {
+      $('#chartSub').textContent=regionName()+'文本模型 · '+(state.metric==='input'?'输入价':'输出价')+'（'+(state.region==='cn'?'人民币':'美元')+' / 百万 token）· '+trendInfo(models);
+    }
+  }
+  function renderLegend(){
+    const {models}=currentData();
+    $('#legend').innerHTML=models.map(m=>{
+      const meta=seriesMeta[m.id];
+      const tag=meta&&meta.realCount===0?' · 演示':'';
+      return '<button data-id="'+m.id+'" class="'+(state.hidden.has(m.id)?'off':'')+'"><span class="swatch" style="background:'+m.color+'"></span>'+m.name+tag+'</button>';
+    }).join('');
+    $('#legend').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.id;state.hidden.has(id)?state.hidden.delete(id):state.hidden.add(id);b.classList.toggle('off');renderChart()}));
+  }
+  function renderTable(){
+    const list=(state.cat==='text'?textModels:genModels).filter(m=>m.region===state.region);
+    $('#tableSub').textContent=state.cat==='text'
+      ? regionName()+'文本 · 输入/输出价（'+currency()+' / 百万 token）'
+      : regionName()+'生成类 · 输出价（美元 / 百万 token，OpenRouter 真实字段换算）';
+    if(!list.length){
+      $('#priceTable').innerHTML='<tr><td colspan="5" class="mvendor">国内生成类暂无可公开抓价的数据源：OpenRouter 当前生成类条目均为 Google/OpenAI，按不编造原则不展示演示价。</td></tr>';
+      return;
+    }
+    $('#priceTable').innerHTML=list.map(m=>{
+      const chg=(m.id==='dsv3'?-6.9:m.id==='qwen3'?-5.0:m.id==='claude37'?1.2:0);
+      const cls=chg<0?'down':chg>0?'up':'',sign=chg<0?'↓':chg>0?'↑':'—';
+      const unit=state.cat==='text'?currency()+m.input.toFixed(2):m.price.toFixed(2)+' '+m.unit;
+      const out=state.cat==='text'?currency()+m.output.toFixed(2):'—';
+      const meta=seriesMeta[m.id];
+      const demoTag=meta&&meta.realCount===0?' · 演示':'';
+      return '<tr><td><div class="mname">'+m.name+demoTag+'</div><div class="mvendor">'+m.vendor+'</div></td><td class="num">'+unit+'</td><td class="num">'+out+'</td><td class="num '+cls+'">'+sign+' '+(chg?Math.abs(chg).toFixed(1)+'%':'0.0%')+'</td><td><span class="src">'+m.src+'</span></td></tr>';
+    }).join('');
+  }
+  svg.addEventListener('mousemove',e=>{
+    const rect=svg.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*W;
+    const {xs,dates,active,startIdx,series}=chartMeta;if(!xs.length)return;
+    let idx=0,best=1e9;xs.forEach((v,i)=>{const d=Math.abs(v-x);if(d<best){best=d;idx=i}});
+    const cross=$('#cross');if(cross){cross.setAttribute('x1',xs[idx]);cross.setAttribute('x2',xs[idx]);cross.style.opacity=1}
+    const rows=active.map(m=>{
+      const meta=seriesMeta[m.id];
+      const real=meta&&meta.realIdx&&meta.realIdx.has(startIdx+idx);
+      const demo=!real&&(startIdx+idx)>=DAYS-DEMO_DAYS;
+      const mark=real?'（真实快照）':(demo?'（演示）':'');
+      return '<div class="tt-row"><span><span class="swatch" style="background:'+m.color+'"></span>'+m.name+'</span><b class="num">'+(state.cat==='gen'?'$':currency())+shortNum(series[m.id][startIdx+idx])+(state.cat==='gen'?' /M':'')+mark+'</b></div>';
+    }).join('');
+    tip.innerHTML='<div class="tt-date">'+fmtDate(dates[idx])+'</div>'+(rows||'<div class="tt-row">已隐藏全部模型</div>');
+    tip.style.opacity=1;tip.style.transform='translateY(0)';
+    const px=(xs[idx]/W)*rect.width;
+    tip.style.left=Math.min(Math.max(px+14,8),rect.width-190)+'px';tip.style.top='18px';
+  });
+  svg.addEventListener('mouseleave',()=>{tip.style.opacity=0;const c=$('#cross');if(c)c.style.opacity=0});
+
+  function miniChart(){const r=seeded(7),pts=[];for(let i=0;i<=18;i++){pts.push([i/18*280,58-i*2+(r()-.5)*7])}const d=smoothPath(pts);$('#miniChart').innerHTML='<path d="'+d+'" fill="none" stroke="#0071e3" stroke-width="2.4" stroke-linecap="round"/><path d="'+d+' L 280 72 L 0 72 Z" fill="rgba(0,113,227,.10)"/>';}
+
+  let news=[
+    {type:'release',title:'DeepSeek 发布新一代推理模型，长文本处理能力提升',src:'官方公告',time:'12-10 09:20',tag:'release',tagText:'模型发布'},
+    {type:'price',title:'多家国产模型下调 API 输入价，平均降幅约 8%',src:'技术媒体',time:'12-10 08:05',tag:'price',tagText:'调价'},
+    {type:'release',title:'OpenAI 更新图像生成接口，单位调用成本下降',src:'官方博客',time:'12-09 21:40',tag:'release',tagText:'模型发布'},
+    {type:'policy',title:'生成式人工智能服务备案名单更新，新增多家企业',src:'监管公告',time:'12-09 15:10',tag:'policy',tagText:'政策'},
+    {type:'price',title:'某云厂商调整海外模型调用价格，部分幅度上调',src:'技术媒体',time:'12-09 11:30',tag:'price',tagText:'调价'}
+  ];
+  function renderNews(f){const list=f==='all'?news:news.filter(n=>n.type===f);$('#newsList').innerHTML=list.map(n=>'<div class="news-item"><span class="news-tag '+n.tag+'">'+n.tagText+'</span><div><div class="news-title">'+n.title+'</div><div class="news-meta"><span>'+n.src+'</span><span>'+n.time+'</span></div></div></div>').join('')}
+
+  $('#navTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#navTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+b.dataset.view));window.scrollTo({top:0,behavior:'smooth'})});
+  $('#regionSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#regionSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state.region=b.dataset.region;state.hidden.clear();renderLegend();renderChart();renderTable()});
+  $('#catSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#catSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state.cat=b.dataset.cat;state.hidden.clear();$('#metricSeg').style.opacity=state.cat==='gen'?.4:1;$('#metricSeg').querySelectorAll('button').forEach(x=>x.disabled=state.cat==='gen');renderLegend();renderChart();renderTable()});
+  const wire=(sel,key,cast)=>$(sel).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$(sel).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));state[key]=cast(b.dataset[key]);renderChart()});
+  wire('#metricSeg','metric',v=>v);wire('#rangeSeg','range',v=>+v);
+  $('#themeBtn').addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme');document.documentElement.setAttribute('data-theme',c==='dark'?'light':'dark')});
+  $('#subBtn').addEventListener('click',function(){this.textContent='已关注 ✓';this.disabled=true});
+  $('#newsFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#newsFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderNews(b.dataset.f)});
+
+  function renderAll(){renderLegend();renderChart();renderTable();miniChart();renderNews('all')}
+  function applyData(d){
+    if(!d||!Array.isArray(d.models))return false;
+    const text=d.models.filter(m=>!m.kind||m.kind==='text');
+    const gen=d.models.filter(m=>m.kind==='gen');
+    if(text.length)textModels=text;
+    if(gen.length)genModels=gen;
+    // 图表右端跟随最新真实快照日期，保证真实点坐标与日期一致
+    for(const m of d.models){
+      for(const h of (Array.isArray(m.history)?m.history:[])){
+        if(!h||!h.date||!/^\d{4}-\d{2}-\d{2}$/.test(h.date))continue;
+        const dt=parseDate(h.date);
+        if(dt>now)now=dt;
+      }
+    }
+    seriesMeta={};
+    seriesTextIn=buildSeries(textModels,'input');
+    seriesTextOut=buildSeries(textModels,'output');
+    seriesGen=buildSeries(genModels,'price');
+    if(Array.isArray(d.news))news=d.news;
+    if(d.updated){
+      const bar=document.querySelector('.syncbar .sync-item b');
+      if(bar)bar.textContent=d.updated;
+    }
+    return true;
+  }
+  function bootstrap(){
+    renderAll();
+    if(location.protocol==='file:')return;
+    fetch('prices.json',{cache:'no-store'})
+      .then(r=>r.ok?r.json():Promise.reject())
+      .then(d=>{if(applyData(d))renderAll()})
+      .catch(()=>{});
+  }
+  bootstrap();
+})();
+</script>
+</body>
+</html>
