@@ -1,9 +1,10 @@
-name: 每周更新模型价格
+name: 定期更新模型价格
 
-# 每周一北京时间 03:00（UTC 周日 19:00）抓价，推送到仓库后 GitHub Pages 自动重新发布
+# 每天北京时间 03:00（UTC 19:00）触发；脚本按策略决定实际抓价：
+# 上线首月每天抓，之后每 3 天抓一次；手动 Run workflow 强制抓（FORCE=1）。
 on:
   schedule:
-    - cron: '0 19 * * 0'
+    - cron: '0 19 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,16 +25,17 @@ jobs:
       - name: 抓取并写回价格
         env:
           USD_CNY: ${{ secrets.USD_CNY }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: node scripts/fetch_prices.js
 
       - name: 提交变更
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
-          git add prices.json
+          git add prices.json frontend/prices.json
           if git diff --cached --quiet; then
             echo "价格无变化，跳过提交"
           else
-            git commit -m "chore: 每周自动更新模型价格 $(date -u +%Y-%m-%d)"
+            git commit -m "chore: 自动更新模型价格 $(date -u +%Y-%m-%d)"
             git push
           fi
