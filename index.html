@@ -170,7 +170,7 @@
 
   <section class="card panel">
     <div class="panel-head">
-      <div><h2 class="panel-title">价格走势</h2><div class="panel-sub" id="chartSub">国内文本模型 · 输入价（人民币 / 百万 token）· 趋势含示意区间</div></div>
+      <div><h2 class="panel-title">价格走势</h2><div class="panel-sub" id="chartSub">国内文本模型 · 输入价（人民币 / 百万 token）· 仅显示真实抓取点</div></div>
       <div class="controls">
         <div class="seg" id="regionSeg"><button class="on" data-region="cn">国内模型</button><button data-region="intl">国际模型</button></div>
         <div class="seg" id="catSeg"><button class="on" data-cat="text">文本</button><button data-cat="gen">生成类</button></div>
@@ -186,7 +186,7 @@
   </section>
 
   <section class="card panel">
-    <div class="panel-head"><div><h2 class="panel-title">最新报价</h2></div><span class="badge">每周更新</span></div>
+    <div class="panel-head"><div><h2 class="panel-title">最新报价</h2></div><span class="badge">定期更新</span></div>
     <table>
       <thead><tr><th>模型</th><th>输入价</th><th>输出价</th><th>较上期</th></tr></thead>
       <tbody id="priceTable"></tbody>
@@ -227,7 +227,7 @@
             <div class="phone-desc">本周主流模型价格整体如何、哪些模型调价，一条周报讲清楚。</div>
             <div class="phone-chart"><svg id="miniChart" viewBox="0 0 280 72" preserveAspectRatio="none"></svg></div>
             <div class="phone-list" id="weekList">
-              <div><span>示例预览 · 在线打开后显示最新报价</span><span>—</span></div>
+              <div><span>暂无数据，请在线打开查看</span><span>—</span></div>
             </div>
           </div>
           <div class="phone-foot">每周六更新 · 价格仅供参考</div>
@@ -274,67 +274,25 @@
   // 图表右端默认对齐最新快照日；HTTP 下载入数据文件后会推进到最新快照日期。
   let now = new Date(2026,11,11);
   let seriesMeta = {};
-  function seeded(seed){let s=seed>>>0;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
   function fmtDate(d){return (d.getMonth()+1)+'/'+d.getDate()}
   function parseDate(s){const p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
   function dayDiff(a,b){const ua=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()),ub=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());return Math.round((ua-ub)/86400000)}
 
-  // 离线查看时短暂显示的中性占位；HTTP 环境会整体替换为真实清单。
-  const PLACEHOLDER='示例预览 · 在线打开后显示最新报价';
-  let textModels=[
-    {id:'placeholder-cn',name:'示例 · 国内文本',vendor:'示例',region:'cn',color:'#8e8e93',input:1,output:2,decay:1.5},
-    {id:'placeholder-intl',name:'示例 · 国际文本',vendor:'示例',region:'intl',color:'#8e8e93',input:1,output:2,decay:1.5}
-  ];
-  let genModels=[
-    {id:'placeholder-gen',name:'示例 · 生成类',vendor:'示例 · 图像',region:'intl',color:'#8e8e93',price:1,decay:1.4,unit:'美元/百万 token（图像输出）'}
-  ];
+  // 不允许假数据：初始为空，只由真实 prices.json 填充。无数据即显示空状态，不放假模型。
+  let textModels=[];
+  let genModels=[];
   let dataIsLive=false;
 
   const DAYS=366;
-  // 最近 90 天使用示意曲线收敛到当前价；已有实测点始终优先覆盖。
-  const DEMO_DAYS=90;
   /**
-   * 生成 366 天示意基线：最近 90 天用平滑曲线收敛到当前价（末点严格等于 target），
-   * 更早区间只是基线延伸。全部由 seeded 伪随机按模型/指标确定性生成，不写死任何价格点。
-   */
-  function demoBaseline(m,i,key,target){
-    const rnd=seeded(1000+i*97+key.length);
-    const start=target*(m.decay||1.5);
-    const n=5;
-    const cuts=[0.14,0.32,0.50,0.68,0.86].map(f=>f*(DAYS-1)+(rnd()-.5)*12);
-    const arr=[];
-    const demoStart=DAYS-DEMO_DAYS;
-    for(let d=0;d<DAYS;d++){
-      let price;
-      if(d>=demoStart){
-        const t=(d-demoStart)/(DEMO_DAYS-1);
-        const smooth=t*t*(3-2*t);
-        const trend=start+(target-start)*smooth;
-        const noise=(rnd()-.5)*0.006;
-        price=d===DAYS-1?target:+(trend*(1+noise)).toFixed(4);
-      }else{
-        price=start;
-        for(let k=0;k<n;k++){
-          const lo=start+(target-start)*(k/n),hi=start+(target-start)*((k+1)/n);
-          if(d>=cuts[k]+7){price=hi;continue}
-          if(d>cuts[k]-7){const x=(d-(cuts[k]-7))/14;price=lo+(hi-lo)*(x*x*(3-2*x));break}
-          price=lo;break;
-        }
-        price=+(price*(1+(rnd()-.5)*0.005)).toFixed(4);
-      }
-      arr.push(price);
-    }
-    return arr;
-  }
-  /**
-   * 实测价格优先：≥2 个实测点时原值 + 点间线性连接构成走势；
-   * 实测点不足时才用最近 90 天示意序列填充，示意部分在副标题/图例/tooltip 明确标注。
+   * 只使用真实 history 快照点构建序列，不生成任何示意/插值价格。
+   * out[m.id] = Map(idx -> value)，仅真实抓取日有值；无快照则该模型无曲线。
+   * 这是"不允许假数据"的核心：图上每个点都对应一次真实抓取。
    */
   function buildSeries(list,key){
     const out={},meta={};
-    list.forEach((m,i)=>{
-      const target=m[key]!=null?m[key]:m.price;
-      const arr=demoBaseline(m,i,key,target);
+    list.forEach(m=>{
+      const pts=new Map();
       const real=[];
       for(const h of (Array.isArray(m.history)?m.history:[])){
         if(!h||!h.date||!/^\d{4}-\d{2}-\d{2}$/.test(h.date))continue;
@@ -345,20 +303,9 @@
         real.push({idx,value:raw,date:h.date});
       }
       real.sort((a,b)=>a.idx-b.idx);
-      // 去重：同一天只保留最后一个实测点
       const uniq=real.filter((p,j)=>j===real.length-1||p.idx!==real[j+1].idx);
-      uniq.forEach(p=>{arr[p.idx]=p.value});
-      for(let k=0;k<uniq.length-1;k++){
-        const a=uniq[k],b=uniq[k+1];
-        if(b.idx-a.idx<=1)continue;
-        for(let j=a.idx+1;j<b.idx;j++){
-          const t=(j-a.idx)/(b.idx-a.idx);
-          arr[j]=+(a.value+(b.value-a.value)*t).toFixed(4);
-        }
-      }
-      // 最后一个实测点之后保持实测值水平，不再伪造涨跌
-      if(uniq.length){const last=uniq[uniq.length-1];for(let j=last.idx+1;j<DAYS;j++)arr[j]=last.value}
-      out[m.id]=arr;
+      uniq.forEach(p=>pts.set(p.idx,p.value));
+      out[m.id]=pts;
       meta[m.id]={realCount:uniq.length,firstDate:uniq.length?uniq[0].date:null,realIdx:new Set(uniq.map(p=>p.idx))};
     });
     seriesMeta={...seriesMeta,...meta};
@@ -393,8 +340,8 @@
     const dates=visibleDates(),startIdx=DAYS-dates.length;
     const active=models.filter(m=>!state.hidden.has(m.id));
     let maxV=0,minV=Infinity;
-    active.forEach(m=>series[m.id].slice(startIdx).forEach(v=>{if(v>maxV)maxV=v;if(v<minV)minV=v}));
-    if(!active.length){maxV=1;minV=0}
+    active.forEach(m=>series[m.id].forEach((v,idx)=>{if(idx<startIdx)return;if(v>maxV)maxV=v;if(v<minV)minV=v}));
+    if(!active.length||maxV===0){maxV=1;minV=0}
     const top=maxV*1.12||1,bottom=Math.max(0,minV-(maxV-minV)*0.18);
     const pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
     const xs=dates.map((_,i)=>pad.l+(i/(dates.length-1))*pw);
@@ -408,37 +355,31 @@
     for(let g=0;g<labelCount;g++){const idx=Math.round((g/(labelCount-1))*(dates.length-1));xlabels+='<text class="axis-text" x="'+xs[idx]+'" y="'+(H-8)+'" text-anchor="middle">'+fmtDate(dates[idx])+'</text>'}
     let lines='';
     active.forEach(m=>{
-      const pts=series[m.id].slice(startIdx).map((v,j)=>[xs[j],pad.t+ph-((v-bottom)/(top-bottom))*ph]);
-      const d=smoothPath(pts);
-      lines+='<path class="line" d="'+d+'" fill="none" stroke="'+m.color+'"/>';
-      const last=pts[pts.length-1];
-      lines+='<circle cx="'+last[0]+'" cy="'+last[1]+'" r="4" fill="'+m.color+'" stroke="var(--surface)" stroke-width="2"/>';
+      // 只画真实快照点：从 Map 中取出落在当前时间窗内的点，按日期排序。
+      const pts=[];
+      series[m.id].forEach((v,idx)=>{if(idx>=startIdx&&idx<startIdx+dates.length)pts.push([xs[idx-startIdx],pad.t+ph-((v-bottom)/(top-bottom))*ph])});
+      if(!pts.length)return;
+      if(pts.length>=2)lines+='<path class="line" d="'+smoothPath(pts)+'" fill="none" stroke="'+m.color+'"/>';
+      // 每个真实点都画圆点（只有一个点时也能看见）
+      pts.forEach(p=>{lines+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4" fill="'+m.color+'" stroke="var(--surface)" stroke-width="2"/>'});
     });
     svg.innerHTML=grid+xlabels+'<line class="crosshair" id="cross" y1="'+pad.t+'" y2="'+(pad.t+ph)+'"/>'+lines;
     chartMeta={xs,dates,startIdx,active,series};
     updateSub();
   }
-  /** 简短提示用户曲线中包含示意部分，不展开数据机制 */
-  function trendInfo(models){
-    const anyReal=models.some(m=>{const meta=seriesMeta[m.id];return meta&&meta.realCount>0});
-    return anyReal?' · 趋势含示意区间':' · 走势含示意区间，仅供参考';
-  }
   function updateSub(){
-    const {models}=currentData();
     if(state.cat==='gen'){
       $('#chartSub').textContent=state.region==='cn'
         ? '国内生成类 · 暂无可展示的报价'
-        : '国际生成类 · 每百万 token 输出价（美元）'+trendInfo(models);
+        : '国际生成类 · 每百万 token 输出价（美元）· 仅显示真实抓取点';
     } else {
-      $('#chartSub').textContent=regionName()+'文本模型 · '+(state.metric==='input'?'输入价':'输出价')+'（'+(state.region==='cn'?'人民币':'美元')+' / 百万 token）'+trendInfo(models);
+      $('#chartSub').textContent=regionName()+'文本模型 · '+(state.metric==='input'?'输入价':'输出价')+'（'+(state.region==='cn'?'人民币':'美元')+' / 百万 token）· 仅显示真实抓取点';
     }
   }
   function renderLegend(){
     const {models}=currentData();
     $('#legend').innerHTML=models.map(m=>{
-      const meta=seriesMeta[m.id];
-      const tag=meta&&meta.realCount===0?' · 示意':'';
-      return '<button data-id="'+m.id+'" class="'+(state.hidden.has(m.id)?'off':'')+'"><span class="swatch" style="background:'+m.color+'"></span>'+m.name+tag+'</button>';
+      return '<button data-id="'+m.id+'" class="'+(state.hidden.has(m.id)?'off':'')+'"><span class="swatch" style="background:'+m.color+'"></span>'+m.name+'</button>';
     }).join('');
     $('#legend').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.id;state.hidden.has(id)?state.hidden.delete(id):state.hidden.add(id);b.classList.toggle('off');renderChart()}));
   }
@@ -453,8 +394,7 @@
   function renderTable(){
     const list=(state.cat==='text'?textModels:genModels).filter(m=>m.region===state.region);
     if(!list.length){
-      $('#priceTable').innerHTML='<tr><td colspan="4" class="mvendor">'
-        +(dataIsLive?'当前地域 / 类别暂无可展示的报价':PLACEHOLDER)+'</td></tr>';
+      $('#priceTable').innerHTML='<tr><td colspan="4" class="mvendor">暂无可展示的报价，请稍后刷新</td></tr>';
       return;
     }
     const key=state.cat==='text'?(state.metric==='input'?'input':'output'):'price';
@@ -464,10 +404,8 @@
       const sign=chg==null?'—':chg<0?'↓':chg>0?'↑':'—';
       const unit=state.cat==='text'?currency()+m.input.toFixed(2):m.price.toFixed(2)+' '+m.unit;
       const out=state.cat==='text'?currency()+m.output.toFixed(2):'—';
-      const meta=seriesMeta[m.id];
-      const demoTag=meta&&meta.realCount===0?' · 示意':'';
       const changeCell=chg==null?'暂无对比':sign+' '+Math.abs(chg).toFixed(1)+'%';
-      return '<tr><td><div class="mname">'+m.name+demoTag+'</div><div class="mvendor">'+m.vendor+'</div></td><td class="num">'+unit+'</td><td class="num">'+out+'</td><td class="num '+cls+'">'+changeCell+'</td></tr>';
+      return '<tr><td><div class="mname">'+m.name+'</div><div class="mvendor">'+m.vendor+'</div></td><td class="num">'+unit+'</td><td class="num">'+out+'</td><td class="num '+cls+'">'+changeCell+'</td></tr>';
     }).join('');
   }
   svg.addEventListener('mousemove',e=>{
@@ -476,11 +414,9 @@
     let idx=0,best=1e9;xs.forEach((v,i)=>{const d=Math.abs(v-x);if(d<best){best=d;idx=i}});
     const cross=$('#cross');if(cross){cross.setAttribute('x1',xs[idx]);cross.setAttribute('x2',xs[idx]);cross.style.opacity=1}
     const rows=active.map(m=>{
-      const meta=seriesMeta[m.id];
-      const real=meta&&meta.realIdx&&meta.realIdx.has(startIdx+idx);
-      const demo=!real&&(startIdx+idx)>=DAYS-DEMO_DAYS;
-      const mark=real?'（实测）':(demo?'（示意）':'');
-      return '<div class="tt-row"><span><span class="swatch" style="background:'+m.color+'"></span>'+m.name+'</span><b class="num">'+(state.cat==='gen'?'$':currency())+shortNum(series[m.id][startIdx+idx])+(state.cat==='gen'?' /M':'')+mark+'</b></div>';
+      const v=series[m.id].get(startIdx+idx);
+      const text=v!=null?(state.cat==='gen'?'$':currency())+shortNum(v)+(state.cat==='gen'?' /M':''):'—';
+      return '<div class="tt-row"><span><span class="swatch" style="background:'+m.color+'"></span>'+m.name+'</span><b class="num">'+text+'</b></div>';
     }).join('');
     tip.innerHTML='<div class="tt-date">'+fmtDate(dates[idx])+'</div>'+(rows||'<div class="tt-row">已隐藏全部模型</div>');
     tip.style.opacity=1;tip.style.transform='translateY(0)';
@@ -489,7 +425,17 @@
   });
   svg.addEventListener('mouseleave',()=>{tip.style.opacity=0;const c=$('#cross');if(c)c.style.opacity=0});
 
-  function miniChart(){const r=seeded(7),pts=[];for(let i=0;i<=18;i++){pts.push([i/18*280,58-i*2+(r()-.5)*7])}const d=smoothPath(pts);$('#miniChart').innerHTML='<path d="'+d+'" fill="none" stroke="#0071e3" stroke-width="2.4" stroke-linecap="round"/><path d="'+d+' L 280 72 L 0 72 Z" fill="rgba(0,113,227,.10)"/>';}
+  /** 周报卡片小图：只用真实快照点画，无快照则留空提示，绝不造曲线 */
+  function miniChart(){
+    const el=$('#miniChart');if(!el)return;
+    const m=textModels[0];
+    const real=(m&&Array.isArray(m.history)?m.history:[]).map(h=>({d:h.date,v:Number(h.input!=null?h.input:h.price)})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.d)&&isFinite(x.v)&&x.v>0).sort((a,b)=>a.d<b.d?-1:1);
+    if(real.length<2){el.innerHTML='<text x="140" y="40" text-anchor="middle" font-size="10" fill="#8e8e93">真实快照累积中</text>';return}
+    const vals=real.map(x=>x.v),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
+    const pts=real.map((x,i)=>[8+(i/(real.length-1))*264,62-((x.v-lo)/span)*50]);
+    const d=smoothPath(pts);
+    el.innerHTML='<path d="'+d+'" fill="none" stroke="#0071e3" stroke-width="2.4" stroke-linecap="round"/>';
+  }
 
   function showView(name){
     $('#navTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.view===name));
@@ -529,7 +475,7 @@
   /** 周报预览与价格总览使用同一份数据，保证模型名与价格一致 */
   function renderWeeklyPreview(){
     const box=$('#weekList');if(!box)return;
-    if(!dataIsLive){box.innerHTML='<div><span>'+PLACEHOLDER+'</span><span>—</span></div>';return}
+    if(!dataIsLive){box.innerHTML='<div><span>暂无数据，请在线打开查看</span><span>—</span></div>';return}
     const pool=textModels.filter(m=>m.region==='cn').concat(textModels.filter(m=>m.region==='intl')).slice(0,3);
     if(!pool.length){box.innerHTML='<div><span>暂无可展示的报价</span><span>—</span></div>';return}
     box.innerHTML=pool.map(m=>{
