@@ -44,9 +44,46 @@ const ROOT = path.join(__dirname, '..');
 const ROOT_PRICES = path.join(ROOT, 'prices.json');
 const FRONTEND_PRICES = path.join(ROOT, 'frontend', 'prices.json');
 const PRICES = fs.existsSync(ROOT_PRICES) ? ROOT_PRICES : FRONTEND_PRICES;
-const USD_CNY = Number(process.env.USD_CNY || 7.2);
 const OPENROUTER_API = 'https://openrouter.ai/api/v1/models';
+const FX_API = 'https://api.frankfurter.app/latest?from=USD&to=CNY';
+const FX_FILE = path.join(ROOT, 'fx-rate.json');
 const FETCH_TIMEOUT_MS = 15000;
+
+/**
+ * 实时汇率：优先用环境变量 USD_CNY（若显式设置），否则调 Frankfurter 公开接口拿当日 USD→CNY。
+ * 接口失败时读取上次成功抓取并缓存的 fx-rate.json；再失败则放弃换算（返回 null），
+ * 绝不写死一个数字冒充实时汇率。null 会让国内 CNY 模型无法换算，届时脚本跳过国内模型并在日志说明。
+ */
+async function getUsdCnyRate() {
+  if (process.env.USD_CNY && isFinite(Number(process.env.USD_CNY)) && Number(process.env.USD_CNY) > 0) {
+    console.log('汇率：使用环境变量 USD_CNY = ' + process.env.USD_CNY);
+    return Number(process.env.USD_CNY);
+  }
+  try {
+    const c = new AbortController();
+    const timer = setTimeout(() => c.abort(), FETCH_TIMEOUT_MS);
+    let r;
+    try { r = await fetch(FX_API, { signal: c.signal }); } finally { clearTimeout(timer); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const rate = Number(j && j.rates && j.rates.CNY);
+    if (!isFinite(rate) || rate <= 0) throw new Error('汇率字段无效');
+    fs.writeFileSync(FX_FILE, JSON.stringify({ rate, date: j.date || new Date().toISOString().slice(0, 10), source: 'Frankfurter' }, null, 2) + '\n');
+    console.log('汇率：实时 USD/CNY = ' + rate + '（' + (j.date || '当日') + '，Frankfurter）');
+    return rate;
+  } catch (e) {
+    console.warn('[警告] 实时汇率接口不可用（' + e.message + '），尝试读取上次缓存的 fx-rate.json。');
+    try {
+      const cached = JSON.parse(fs.readFileSync(FX_FILE, 'utf8'));
+      if (isFinite(cached.rate) && cached.rate > 0) {
+        console.log('汇率：使用缓存值 ' + cached.rate + '（' + (cached.date || '未知日期') + '，非实时）');
+        return Number(cached.rate);
+      }
+    } catch (_) { /* 无缓存 */ }
+    console.error('[错误] 无实时汇率且无缓存，国内模型本轮无法换算人民币。');
+    return null;
+  }
+}
 
 // ===== 动态清单筛选参数 =====
 /** 只保留最近 N 天上架的模型；明显旧型号（gpt-4o 等）自然出局。 */
@@ -173,7 +210,9 @@ function parseOpenRouterGenPrice(pricing, field, usdCny, minPrice, maxPrice, cur
   if (!pricing || !field || typeof pricing[field] === 'undefined') return null;
   const usdPerToken = Number(pricing[field]);
   if (!isFinite(usdPerToken) || usdPerToken <= 0) return null;
-  const rate = isFinite(usdCny) && usdCny > 0 ? usdCny : 7.2;
+  // 无真实汇率时拒绝 CNY 换算，不回落到任何写死数字。
+  if (currency === 'CNY' && !(isFinite(usdCny) && usdCny > 0)) return null;
+  const rate = isFinite(usdCny) && usdCny > 0 ? usdCny : 1;
   const mult = currency === 'CNY' ? rate : 1;
   const value = +(usdPerToken * 1e6 * mult).toFixed(2);
   if (value <= 0) return null;
@@ -195,7 +234,9 @@ function parsePagePrice(html, regexSource, currency, scale, usdCny, minPrice, ma
   if (!match || !match[1]) return null;
   const raw = Number(match[1]);
   if (!isFinite(raw) || raw <= 0) return null;
-  const rate = currency === 'USD' ? (isFinite(usdCny) && usdCny > 0 ? usdCny : 7.2) : 1;
+  // 美元价要转人民币时必须有真实汇率，否则拒绝，不写死 7.2。
+  if (currency === 'USD' && !(isFinite(usdCny) && usdCny > 0)) return null;
+  const rate = currency === 'USD' ? usdCny : 1;
   const factor = isFinite(scale) && scale > 0 ? scale : 1;
   const value = +(raw * rate * factor).toFixed(4);
   if (value <= 0) return null;
@@ -374,21 +415,76 @@ function genUnit(field) {
     : '美元/百万 token（图像输出）';
 }
 
+// ===== 国内官网价源（优先于 OpenRouter，取不到自动回落） =====
+// 只接入能公开、无需密钥、可稳定解析的国内厂商官网。
+// 每个适配器：抓页面 → 解析出 {input, output}（美元/百万 token）→ 调用方按实时汇率换算人民币。
+// 诚实原则：解析不出就返回 null 回落 OpenRouter，绝不臆测或用旧值冒充官网价。
+const OFFICIAL_SOURCES = {
+  // DeepSeek 官方定价页。页面含 deepseek-chat 与 deepseek-flash 两档，
+  // 取 cache-miss 的每 1M input tokens 与每 1M output tokens（off-peak 价）。
+  deepseek: {
+    url: 'https://api-docs.deepseek.com/quick_start/pricing',
+    label: 'DeepSeek 官网',
+    orIds: ['deepseek/deepseek-chat', 'deepseek/deepseek-v4.1-flash-1017'],
+    parse(html) {
+      // 页面结构：1M INPUT TOKENS (CACHE MISS) OFF-PEAK $0.15 $0.66 ... 1M OUTPUT TOKENS OFF-PEAK $0.6 $1.98
+      const miss = /1M INPUT TOKENS \(CACHE MISS\) OFF-PEAK \$([\d.]+)/i.exec(html);
+      const out = /1M OUTPUT TOKENS OFF-PEAK \$([\d.]+)/i.exec(html);
+      if (!miss || !out) return null;
+      const input = Number(miss[1]), output = Number(out[1]);
+      if (!isFinite(input) || input <= 0 || !isFinite(output) || output <= 0) return null;
+      return { input, output }; // 美元/百万 token
+    }
+  }
+};
+
+/** 抓一个官网适配器，成功返回 {inputUSD, outputUSD, label}，失败返回 null。 */
+async function fetchOfficialPrice(adapter) {
+  try {
+    const c = new AbortController();
+    const timer = setTimeout(() => c.abort(), FETCH_TIMEOUT_MS);
+    let r;
+    try { r = await fetch(adapter.url, { signal: c.signal, headers: { 'User-Agent': 'Mozilla/5.0' } }); }
+    finally { clearTimeout(timer); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const html = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+    const p = adapter.parse(html);
+    if (!p) throw new Error('官网价格解析失败');
+    return { inputUSD: p.input, outputUSD: p.output, label: adapter.label };
+  } catch (e) {
+    console.warn('[官网回落] ' + adapter.label + ' 取价失败（' + e.message + '），该厂商模型改用 OpenRouter 价。');
+    return null;
+  }
+}
+
 /**
  * 构建一个文本类模型条目：价格取自接口、history 按 or_model 继承。
  * @returns {Object|null} 解析失败返回 null（调用方跳过，不写空清单）
  */
-function buildTextModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate) {
+function buildTextModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate, officialPrices) {
   const p = orModel.pricing || {};
-  const inUSD = Number(p.prompt) * 1e6;
-  const outUSD = Number(p.completion) * 1e6;
+  let inUSD = Number(p.prompt) * 1e6;
+  let outUSD = Number(p.completion) * 1e6;
   if (!isFinite(inUSD) || inUSD <= 0 || !isFinite(outUSD) || outUSD <= 0) return null;
   const vendor = vendorOf(orModel.id);
   const region = regionOfVendor(vendor);
   const currency = region === 'cn' ? 'CNY' : 'USD';
-  const mult = currency === 'CNY' && isFinite(usdCny) && usdCny > 0 ? usdCny : 1;
+  // 国内模型必须拿到真实汇率才换算；无汇率时跳过该模型，绝不把美元价当人民币价显示（不造假）。
+  if (currency === 'CNY' && !(isFinite(usdCny) && usdCny > 0)) return null;
+  const mult = currency === 'CNY' ? usdCny : 1;
   const old = oldByOrModel.get(orModel.id);
   const meta = vendorMeta(vendor);
+  // 国内模型优先用官网价：官网抓到就用官网美元价，src 标明来源；否则保留 OpenRouter 价。
+  let src = 'OpenRouter', priceSource = 'OpenRouter';
+  if (currency === 'CNY' && officialPrices) {
+    for (const [key, op] of Object.entries(officialPrices)) {
+      if (op && OFFICIAL_SOURCES[key] && OFFICIAL_SOURCES[key].orIds.includes(orModel.id)) {
+        inUSD = op.inputUSD; outUSD = op.outputUSD;
+        src = op.label; priceSource = op.label;
+        break;
+      }
+    }
+  }
   const model = {
     id: safeId(orModel.id, usedIds),
     name: displayName(orModel),
@@ -398,7 +494,8 @@ function buildTextModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate) {
     input: +(inUSD * mult).toFixed(2),
     output: +(outUSD * mult).toFixed(2),
     decay: old && isFinite(Number(old.decay)) ? Number(old.decay) : +(1.2 + (hashString(orModel.id) % 12) * 0.1).toFixed(2),
-    src: 'OpenRouter',
+    src,
+    price_source: priceSource,
     or_model: orModel.id,
     currency,
     created: Number(orModel.created),
@@ -452,6 +549,12 @@ function buildGenModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate) {
  * @returns {{data: Object, report: Object}} 新数据与本次入选/继承报告
  */
 async function buildDynamicData(oldData, allModels, snapshotDate, usdCny, nowSec) {
+  // 国内模型优先取官网价：预抓所有已接入的国内官网适配器（并行、失败只回落）。
+  const officialPrices = {};
+  await Promise.all(Object.entries(OFFICIAL_SOURCES).map(async ([key, adapter]) => {
+    const op = await fetchOfficialPrice(adapter);
+    if (op) { officialPrices[key] = op; console.log('[官网优先] ' + adapter.label + ' 取价成功：输入 $' + op.inputUSD + ' / 输出 $' + op.outputUSD + '（每百万 token）'); }
+  }));
   const oldModels = Array.isArray(oldData.models) ? oldData.models : [];
   const oldByOrModel = new Map();
   for (const m of oldModels) {
@@ -472,7 +575,7 @@ async function buildDynamicData(oldData, allModels, snapshotDate, usdCny, nowSec
   const skipped = [];
   const inherited = [];
   for (const orModel of textPicked) {
-    const built = buildTextModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate);
+    const built = buildTextModel(orModel, oldByOrModel, usedIds, usdCny, snapshotDate, officialPrices);
     if (!built) { skipped.push(orModel.id + '（文本定价字段非法）'); continue; }
     if (oldByOrModel.has(orModel.id)) inherited.push(built.id);
     models.push(built);
@@ -496,6 +599,7 @@ async function buildDynamicData(oldData, allModels, snapshotDate, usdCny, nowSec
 
   const data = {
     updated: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    launchDate: findLaunchDate(oldData, snapshotDate),
     note: PRICES_NOTE,
     modelSource: 'OpenRouter /api/v1/models（每次抓价动态发现，按需筛选在架主流模型）',
     selection: {
@@ -661,6 +765,57 @@ function printReport(report, data) {
   console.log('数据时间 ' + data.updated + '；模型来源：' + data.modelSource);
 }
 
+// ===== 更新频率策略：上线首月每天更新，之后每 3 天更新 =====
+const LAUNCH_WINDOW_DAYS = 30;   // 首月窗口
+const REGULAR_INTERVAL_DAYS = 3;  // 之后的更新间隔
+
+function parseDate(s) { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function dayDiff(a, b) {
+  const ua = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const ub = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((ua - ub) / 86400000);
+}
+
+/**
+ * 上线日锚点：优先用显式的 launchDate 字段（部署时可手动设置以精确控制首月起算日）；
+ * 否则用 prices.json 里最早的真实快照日期；都没有则用今天。
+ * 想让首月从某个具体日期重新起算，直接在 prices.json 顶层写 "launchDate": "YYYY-MM-DD"。
+ */
+function findLaunchDate(oldData, todayStr) {
+  if (oldData.launchDate && /^\d{4}-\d{2}-\d{2}$/.test(oldData.launchDate)) return oldData.launchDate;
+  let earliest = null;
+  for (const m of (oldData.models || [])) {
+    for (const h of (Array.isArray(m.history) ? m.history : [])) {
+      if (h && /^\d{4}-\d{2}-\d{2}$/.test(h.date || '') && (!earliest || h.date < earliest)) earliest = h.date;
+    }
+  }
+  return earliest || todayStr;
+}
+
+/**
+ * 判断本轮是否该抓价。手动触发（FORCE=1）永远抓。
+ * 返回 {run:boolean, reason:string, dayIndex:number, phase:string}
+ */
+function shouldRunToday(oldData, todayStr, force) {
+  if (force) return { run: true, reason: '手动强制触发', dayIndex: -1, phase: 'manual' };
+  const launch = findLaunchDate(oldData, todayStr);
+  const dayIndex = dayDiff(parseDate(todayStr), parseDate(launch)); // 距上线天数
+  if (dayIndex < 0) dayIndex = 0;
+  if (dayIndex < LAUNCH_WINDOW_DAYS) {
+    return { run: true, reason: '上线首月（第 ' + (dayIndex + 1) + ' 天），每天更新', dayIndex, phase: 'first-month' };
+  }
+  // 首月之后：以上次成功更新的 updated 日期为基准，满 3 天才抓
+  const last = (oldData.updated || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) {
+    return { run: true, reason: '无上次更新时间记录，本轮先抓一次建立基准', dayIndex, phase: 'regular' };
+  }
+  const since = dayDiff(parseDate(todayStr), parseDate(last));
+  if (since >= REGULAR_INTERVAL_DAYS) {
+    return { run: true, reason: '稳定期，距上次更新 ' + since + ' 天（≥' + REGULAR_INTERVAL_DAYS + '）', dayIndex, phase: 'regular' };
+  }
+  return { run: false, reason: '稳定期，距上次更新仅 ' + since + ' 天（<' + REGULAR_INTERVAL_DAYS + '），本轮跳过', dayIndex, phase: 'regular' };
+}
+
 /** 主流程：失败隔离优先——任何导致“没有有效模型”的情况都不写文件。 */
 async function main() {
   let oldData = null;
@@ -668,6 +823,16 @@ async function main() {
     oldData = JSON.parse(fs.readFileSync(PRICES, 'utf8'));
   } catch (e) {
     console.error('[错误] 读取现有 prices.json 失败（' + e.message + '），为避免清空数据，本轮不写入任何文件。');
+    return;
+  }
+
+  // 更新频率判断（首月每天 / 之后每 3 天）；手动强制触发跳过此判断
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const force = process.env.FORCE === '1';
+  const decision = shouldRunToday(oldData, todayStr, force);
+  console.log('[频率] ' + decision.reason + '（上线日 ' + findLaunchDate(oldData, todayStr) + '，第 ' + (decision.dayIndex < 0 ? '手动' : decision.dayIndex + 1) + ' 天）');
+  if (!decision.run) {
+    console.log('[跳过] 本轮不抓价、不写文件，数据保持上次结果。需要立即更新可在 Actions 手动 Run workflow。');
     return;
   }
 
@@ -680,11 +845,12 @@ async function main() {
     return;
   }
 
+  const rate = await getUsdCnyRate();
   const snapshotDate = new Date().toISOString().slice(0, 10);
   const nowSec = Math.floor(Date.now() / 1000);
   let built = null;
   try {
-    built = await buildDynamicData(oldData, allModels, snapshotDate, USD_CNY, nowSec);
+    built = await buildDynamicData(oldData, allModels, snapshotDate, rate, nowSec);
   } catch (e) {
     console.error('[错误] 动态清单重建异常（' + e.message + '），保留上次成功的 prices.json，本轮不写入任何文件。');
     return;
@@ -720,6 +886,8 @@ async function main() {
 module.exports = {
   fetchWithTimeout,
   isValidSnapshotDate,
+  findLaunchDate,
+  shouldRunToday,
   appendHistorySnapshot,
   parseOpenRouterGenPrice,
   parsePagePrice,
